@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cutting the cost of a pharma data platform | IdeationMax</title>
+  <meta name="description" content="Case study: replacing a costly EMR-based ETL platform with serverless AWS Glue, Lambda and Athena at a global pharmaceutical company.">
+  <link rel="canonical" href="https://ideationmax.com/work/pharma-data-platform.html">
+  <meta name="theme-color" content="#172420">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://ideationmax.com/work/pharma-data-platform.html">
+  <meta property="og:title" content="Cutting the cost of a pharma data platform | IdeationMax">
+  <meta property="og:description" content="Case study: replacing a costly EMR-based ETL platform with serverless AWS Glue, Lambda and Athena at a global pharmaceutical company.">
+  <meta property="og:image" content="https://ideationmax.com/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/styles.css?v=20261213b">
+  <link rel="stylesheet" href="../assets/case-study.css?v=20261213b">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="offer-bar" data-offer-block>
+    <div class="wrap offer-bar-inner">
+      <p><strong>AI proof of concept at <span data-offer="discount">50%</span> off.</strong> Offer ends <span data-offer="end-date">March 21, 2027</span>: <span class="countdown-inline" data-countdown="2027-03-21T23:59:59-04:00" data-format="short">limited time</span></p>
+      <a href="/#offer">See the offer</a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/" aria-label="IdeationMax home">Ideation<span>Max</span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="/#offer" data-offer-block>AI POC offer</a>
+        <a href="/#services">Services</a>
+        <a href="/#work">Our work</a>
+        <a href="/#about">About us</a>
+        <a class="nav-cta" href="#contact">Work with us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="cs-hero" aria-labelledby="cs-title">
+      <div class="wrap">
+        <p class="crumb"><a href="/#work">Our work</a> / Global pharmaceutical company · data engineering</p>
+        <p class="cs-kicker">Global pharmaceutical company · data engineering</p>
+        <h1 id="cs-title">Retiring costly EMR clusters for a serverless data platform</h1>
+        <p class="lede">We replaced a fragmented, EMR-based ETL setup with AWS Glue, Lambda and Athena, and gave the team a safe local replica of production to debug in.</p>
+        <dl class="cs-meta">
+          <div><dt>Our role</dt><dd>Data engineering consultant</dd></div>
+          <div><dt>Stack</dt><dd>AWS Glue, Lambda, Athena, Docker, GitLab</dd></div>
+          <div><dt>Industry</dt><dd>Pharma, regulated</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="cs-body">
+      <div class="wrap">
+
+        <section class="cs-block">
+          <h2>The problem</h2>
+          <div class="cs-text">
+            <p>A global pharmaceutical company ran its ETL on a costly, fragmented setup built around Amazon EMR clusters. Clusters cost money whether or not jobs were running, pipelines were spread across different patterns, and debugging a production issue meant working against production itself, in a regulated environment where that is risky.</p>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>What we did</h2>
+          <div class="cs-text">
+            <p>IdeationMax, through our founder, worked inside the client's data engineering team to decommission the EMR setup and replace it with a serverless stack.</p>
+            <ul class="bullets">
+              <li><strong>Moved EMR workloads to AWS Glue, Lambda and Athena.</strong> Glue for Spark ETL, Lambda for event-driven and lightweight steps, Athena for SQL directly on S3, with no clusters to keep running.</li>
+              <li><strong>Built a local Docker replica of production</strong> (Airflow, Hadoop, Hive, Spark, MySQL) so the team could reproduce and debug issues safely in PyCharm instead of in production.</li>
+              <li><strong>Implemented GitLab CI/CD</strong> for the new Glue and Lambda environment, so changes were tested and deployed the same way every time.</li>
+            </ul>
+            <ul class="tags">
+              <li>AWS Glue</li><li>Lambda</li><li>Athena</li><li>S3</li><li>Spark</li><li>Airflow</li><li>Docker</li><li>GitLab CI/CD</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="cs-block" id="architecture">
+          <h2>Architecture</h2>
+          <div class="cs-text">
+            <figure class="diagram" aria-labelledby="ph-arch-cap">
+              <svg viewBox="0 0 960 400" role="img" aria-labelledby="ph-arch-title ph-arch-desc">
+                <title id="ph-arch-title">Before and after: EMR to serverless ETL</title>
+                <desc id="ph-arch-desc">Before: ETL jobs ran on Amazon EMR clusters. After: data in Amazon S3 is processed by AWS Glue jobs, with AWS Lambda for event-driven and lightweight steps, and queried with Amazon Athena. GitLab CI/CD deploys the Glue and Lambda code, and a local Docker environment mirrors production for debugging.</desc>
+                <defs><marker id="ph-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b07a22"/></marker></defs>
+
+                <text class="t-title" x="20" y="28">Before</text>
+                <rect class="box" x="20" y="44" width="280" height="110" rx="8" stroke-dasharray="6 5"/>
+                <text class="t-title" x="36" y="76">Amazon EMR clusters</text>
+                <text class="t-sub" x="36" y="102">fragmented ETL jobs</text>
+                <text class="t-sub" x="36" y="124">costly to run and hard to debug</text>
+
+                <text class="t-title" x="360" y="28">After</text>
+                <rect class="box" x="360" y="44" width="160" height="110" rx="8"/>
+                <text class="t-title" x="376" y="76">Amazon S3</text>
+                <text class="t-sub" x="376" y="102">raw and curated</text>
+                <text class="t-sub" x="376" y="122">data</text>
+
+                <rect class="box box-accent" x="570" y="44" width="180" height="110" rx="8"/>
+                <text class="t-title on-dark" x="586" y="76">AWS Glue</text>
+                <text class="t-sub on-dark" x="586" y="102">serverless Spark</text>
+                <text class="t-sub on-dark" x="586" y="122">ETL jobs</text>
+
+                <rect class="box" x="800" y="44" width="140" height="110" rx="8"/>
+                <text class="t-title" x="816" y="76">Athena</text>
+                <text class="t-sub" x="816" y="102">SQL on S3</text>
+
+                <rect class="box" x="570" y="210" width="180" height="70" rx="8"/>
+                <text class="t-title" x="586" y="240">AWS Lambda</text>
+                <text class="t-sub" x="586" y="262">event-driven steps</text>
+
+                <rect class="box" x="360" y="310" width="300" height="70" rx="8"/>
+                <text class="t-title" x="376" y="340">GitLab CI/CD</text>
+                <text class="t-sub" x="376" y="362">tests and deploys Glue and Lambda code</text>
+
+                <rect class="box" x="20" y="250" width="280" height="130" rx="8"/>
+                <text class="t-title" x="36" y="282">Local Docker replica</text>
+                <text class="t-sub" x="36" y="308">Airflow, Hadoop, Hive, Spark,</text>
+                <text class="t-sub" x="36" y="328">MySQL, debugged in PyCharm</text>
+                <text class="t-sub" x="36" y="356">mirrors production</text>
+
+                <path class="wire" d="M300 99H358" marker-end="url(#ph-arr)"/>
+                <text class="wire-label" x="304" y="89">replaced</text>
+                <path class="wire" d="M520 99H568" marker-end="url(#ph-arr)"/>
+                <path class="wire" d="M750 99H798" marker-end="url(#ph-arr)"/>
+                <path class="wire" d="M660 210V156" marker-end="url(#ph-arr)"/>
+                <path class="wire" d="M660 310V282" marker-end="url(#ph-arr)"/>
+                <path class="wire" d="M300 345H358" marker-end="url(#ph-arr)"/>
+                <text class="wire-label" x="304" y="335">push</text>
+              </svg>
+              <figcaption id="ph-arch-cap" class="caption">Simplified and anonymized. Service names are AWS; client systems and data are not shown.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>How we'd use AI on it today</h2>
+          <div class="cs-text">
+            <p>On a migration like this today, we would use AI coding agents where they save the most time, and keep engineers on the decisions:</p>
+            <ol class="steps">
+              <li><strong>Inventory and translation.</strong> Have an agent read existing EMR job code and draft the equivalent Glue job, then review and test each one against the original's output.</li>
+              <li><strong>Test scaffolding.</strong> Generate data-comparison tests between the old and new pipelines, which is tedious to write by hand and is what makes a migration safe.</li>
+              <li><strong>Environment as code.</strong> Draft the Docker replica and CI/CD configuration from a written spec, with an engineer owning the final version.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>Links</h2>
+          <div class="cs-text">
+            <div class="cs-links">
+                            <a class="btn btn-ghost" href="/#contact">Talk to us about your platform</a>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <aside class="cs-next" aria-label="Next case study">
+      <div class="wrap">
+        <div>
+          <p>Back to the start</p>
+          <a class="next-title" href="/work/polydial.html">PolyDial: a multilingual AI phone agent</a>
+        </div>
+        <a class="btn btn-ghost" href="/#work">All our work</a>
+      </div>
+    </aside>
+
+    <!-- Contact -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <div class="wrap contact-grid">
+        <div>
+          <h2 id="contact-title">Work with us</h2>
+          <p>Have an idea like this? A short call is the fastest way to find out what AI can do for your business.</p>
+          <div class="actions">
+            <a class="btn btn-brass btn-lg" href="tel:+16478724666">Call now: 647-872-4666</a>
+            <a class="btn btn-ghost-light btn-lg" href="mailto:hanyelgaml@ideationmax.com?subject=Working%20with%20IdeationMax">Email us</a>
+            <button class="btn btn-ghost-light btn-lg" type="button" data-open-assistant hidden>Ask our AI assistant</button>
+          </div>
+        </div>
+        <aside class="contact-offer" data-offer-block>
+          <p class="hero-offer-tag">AI proof of concept · <span data-offer="discount">50%</span> off</p>
+          <p class="contact-offer-text">Offer ends in</p>
+          <div class="countdown countdown-dark" data-countdown="2027-03-21T23:59:59-04:00" role="timer" aria-label="Time left in the offer">
+            <div><span data-unit="days">--</span><small>days</small></div>
+            <div><span data-unit="hours">--</span><small>hours</small></div>
+            <div><span data-unit="minutes">--</span><small>min</small></div>
+            <div><span data-unit="seconds">--</span><small>sec</small></div>
+          </div>
+          <p class="countdown-end">Expires <span data-offer="end-date">March 21, 2027</span> · <a href="/#offer">What's included</a></p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="/">Ideation<span>Max</span></a>
+      <p>© <span id="year">2026</span> IdeationMax. AI product and cloud engineering. Toronto, Canada.</p>
+      <ul>
+        <li><a href="tel:+16478724666">647-872-4666</a></li>
+        <li><a href="mailto:hanyelgaml@ideationmax.com">Email</a></li>
+        <li><a href="https://www.linkedin.com/in/hanyelgaml/" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://polydial.com" target="_blank" rel="noopener">PolyDial</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="../assets/config.js?v=20261213b" defer></script>
+  <script src="../assets/main.js?v=20261213b" defer></script>
+  <script src="../assets/assistant.js?v=20261213b" defer></script>
+</body>
+</html>

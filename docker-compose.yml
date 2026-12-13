@@ -1,0 +1,28 @@
+services:
+  web:
+    build: .
+    image: ideationmax-web:latest
+    container_name: ideationmax-web
+    restart: unless-stopped
+    # Bound to localhost only: the host's nginx terminates HTTPS and proxies here.
+    # PORT comes from the .env file next to this one.
+    ports:
+      - "127.0.0.1:${PORT:?Set PORT in .env}:8080"
+    # Offer shown on the site: discount and end date, read from .env
+    environment:
+      OFFER_DISCOUNT: ${OFFER_DISCOUNT:-50}
+      OFFER_END_DATE: ${OFFER_END_DATE:-2027-03-21}
+      OFFER_END_TIME: ${OFFER_END_TIME:-23:59}
+      OFFER_UTC_OFFSET: ${OFFER_UTC_OFFSET:--04:00}
+      # PolyDial AI assistant on the site (all optional; leave empty to hide)
+      POLYDIAL_AGENT_PHONE: ${POLYDIAL_AGENT_PHONE:-}
+      POLYDIAL_CHAT_URL: ${POLYDIAL_CHAT_URL:-}
+      POLYDIAL_CALLBACK_URL: ${POLYDIAL_CALLBACK_URL:-}
+      POLYDIAL_API_KEY: ${POLYDIAL_API_KEY:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

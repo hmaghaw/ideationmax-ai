@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prompt-to-app: from a plain-English request to a deployed application | IdeationMax</title>
+  <meta name="description" content="Case study: an OpenAI-powered system that turns natural-language requirements into working, Docker-deployed full-stack applications.">
+  <link rel="canonical" href="https://ideationmax.com/work/prompt-to-app.html">
+  <meta name="theme-color" content="#172420">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://ideationmax.com/work/prompt-to-app.html">
+  <meta property="og:title" content="Prompt-to-app: from a plain-English request to a deployed application | IdeationMax">
+  <meta property="og:description" content="Case study: an OpenAI-powered system that turns natural-language requirements into working, Docker-deployed full-stack applications.">
+  <meta property="og:image" content="https://ideationmax.com/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/styles.css?v=20261213b">
+  <link rel="stylesheet" href="../assets/case-study.css?v=20261213b">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="offer-bar" data-offer-block>
+    <div class="wrap offer-bar-inner">
+      <p><strong>AI proof of concept at <span data-offer="discount">50%</span> off.</strong> Offer ends <span data-offer="end-date">March 21, 2027</span>: <span class="countdown-inline" data-countdown="2027-03-21T23:59:59-04:00" data-format="short">limited time</span></p>
+      <a href="/#offer">See the offer</a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/" aria-label="IdeationMax home">Ideation<span>Max</span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="/#offer" data-offer-block>AI POC offer</a>
+        <a href="/#services">Services</a>
+        <a href="/#work">Our work</a>
+        <a href="/#about">About us</a>
+        <a class="nav-cta" href="#contact">Work with us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="cs-hero" aria-labelledby="cs-title">
+      <div class="wrap">
+        <p class="crumb"><a href="/#work">Our work</a> / Advanced AI Solutions, UK · client project</p>
+        <p class="cs-kicker">Advanced AI Solutions, UK · client project</p>
+        <h1 id="cs-title">From a plain-English request to a working, deployed application</h1>
+        <p class="lede">An OpenAI-powered system that interviews the user about what they need, then generates the database, the application and the UI, and deploys it with Docker.</p>
+        <dl class="cs-meta">
+          <div><dt>Our role</dt><dd>Lead engineering, remote</dd></div>
+          <div><dt>Stack</dt><dd>OpenAI API, Python, Flask, PostgreSQL, Docker</dd></div>
+          <div><dt>Client</dt><dd>Advanced AI Solutions, UK</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="cs-body">
+      <div class="wrap">
+
+        <section class="cs-block">
+          <h2>The problem</h2>
+          <div class="cs-text">
+            <p>Clinics, schools and other small organizations need management systems shaped around how they work: patients and appointments, students and classes. Off-the-shelf tools rarely fit, and custom development is slow and expensive for budgets this size.</p>
+            <p>Advanced AI Solutions, a UK company, wanted to close that gap: let a non-technical customer describe the system they need in plain language and get a working application back.</p>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>What we built</h2>
+          <div class="cs-text">
+            <p>IdeationMax, with our founder as lead engineer, built an OpenAI-powered system that turns natural-language requirements into deployed, working full-stack applications.</p>
+            <ul class="bullets">
+              <li><strong>Requirements chat.</strong> An interactive refinement step where the system asks the user clarifying questions before any code is generated, so the result matches what they actually need.</li>
+              <li><strong>Dynamic database schema.</strong> The refined requirements are turned into a PostgreSQL schema for the application's entities.</li>
+              <li><strong>Generated application and UI.</strong> Backend code (Python, Flask) and a JavaScript user interface built on that schema.</li>
+              <li><strong>Automatic deployment.</strong> Each generated application is packaged and started with Docker, so the full path from requirements chat to running app needs no manual steps.</li>
+            </ul>
+            <ul class="tags">
+              <li>OpenAI API</li><li>Python</li><li>Flask</li><li>PostgreSQL</li><li>Docker</li><li>JavaScript</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="cs-block" id="architecture">
+          <h2>Architecture</h2>
+          <div class="cs-text">
+            <figure class="diagram" aria-labelledby="pa-arch-cap">
+              <svg viewBox="0 0 960 330" role="img" aria-labelledby="pa-arch-title pa-arch-desc">
+                <title id="pa-arch-title">Prompt-to-app pipeline</title>
+                <desc id="pa-arch-desc">A user describes the system they need in a requirements chat powered by the OpenAI API. The refined requirements drive a generator that creates the database schema, the application code and the user interface, which are packaged and deployed as Docker containers running a Flask application on PostgreSQL.</desc>
+                <defs><marker id="pa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b07a22"/></marker></defs>
+
+                <rect class="box" x="20" y="40" width="160" height="90" rx="8"/>
+                <text class="t-title" x="36" y="74">Business user</text>
+                <text class="t-sub" x="36" y="98">"I need a clinic</text>
+                <text class="t-sub" x="36" y="116">booking system"</text>
+
+                <rect class="box box-accent" x="240" y="20" width="200" height="130" rx="8"/>
+                <text class="t-title on-dark" x="256" y="52">Requirements chat</text>
+                <text class="t-sub on-dark" x="256" y="80">OpenAI API</text>
+                <text class="t-sub on-dark" x="256" y="104">asks clarifying</text>
+                <text class="t-sub on-dark" x="256" y="124">questions first</text>
+
+                <rect class="box box-accent" x="500" y="20" width="200" height="130" rx="8"/>
+                <text class="t-title on-dark" x="516" y="52">Generator</text>
+                <text class="t-sub on-dark" x="516" y="80">• database schema</text>
+                <text class="t-sub on-dark" x="516" y="104">• backend code</text>
+                <text class="t-sub on-dark" x="516" y="128">• user interface</text>
+
+                <rect class="box" x="760" y="20" width="180" height="130" rx="8"/>
+                <text class="t-title" x="776" y="52">Docker deploy</text>
+                <text class="t-sub" x="776" y="80">build and run</text>
+                <text class="t-sub" x="776" y="104">the generated app</text>
+
+                <rect class="box" x="500" y="220" width="440" height="80" rx="8"/>
+                <text class="t-title" x="516" y="252">Working application</text>
+                <text class="t-sub" x="516" y="278">Flask app on PostgreSQL, e.g. clinic or school management</text>
+
+                <path class="wire" d="M180 85H238" marker-end="url(#pa-arr)"/>
+                <path class="wire" d="M440 85H498" marker-end="url(#pa-arr)"/>
+                <text class="wire-label" x="444" y="75">spec</text>
+                <path class="wire" d="M700 85H758" marker-end="url(#pa-arr)"/>
+                <text class="wire-label" x="706" y="75">code</text>
+                <path class="wire" d="M850 150V218" marker-end="url(#pa-arr)"/>
+                <path class="wire" d="M498 260H100V132" marker-end="url(#pa-arr)"/>
+                <text class="wire-label" x="190" y="250">user tests the app, refines the request</text>
+              </svg>
+              <figcaption id="pa-arch-cap" class="caption">Simplified view of the requirements-to-deployment pipeline.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>How we built it with AI</h2>
+          <div class="cs-text">
+            <p>Here AI was both the product and the tool. The lessons carry straight over to any team putting LLMs into production:</p>
+            <ol class="steps">
+              <li><strong>Clarify before generating.</strong> Adding the refinement chat in front of generation, rather than generating from the first prompt, was the key design choice. Vague input is the main cause of wrong output.</li>
+              <li><strong>Generate in stages.</strong> Requirements, then schema, then code and UI, then deployment. Each stage has a narrower job and an output that can be checked before the next one starts.</li>
+              <li><strong>Make the output runnable.</strong> Deploying every generated app in Docker means the result is judged as a working system, not as code that only looks right.</li>
+                          </ol>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>Links</h2>
+          <div class="cs-text">
+            <div class="cs-links">
+                            <a class="btn btn-ghost" href="/#contact">Build something like this with us</a>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <aside class="cs-next" aria-label="Next case study">
+      <div class="wrap">
+        <div>
+          <p>Next case study</p>
+          <a class="next-title" href="/work/pharma-data-platform.html">Cutting the cost of a pharma data platform</a>
+        </div>
+        <a class="btn btn-ghost" href="/#work">All our work</a>
+      </div>
+    </aside>
+
+    <!-- Contact -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <div class="wrap contact-grid">
+        <div>
+          <h2 id="contact-title">Work with us</h2>
+          <p>Have an idea like this? A short call is the fastest way to find out what AI can do for your business.</p>
+          <div class="actions">
+            <a class="btn btn-brass btn-lg" href="tel:+16478724666">Call now: 647-872-4666</a>
+            <a class="btn btn-ghost-light btn-lg" href="mailto:hanyelgaml@ideationmax.com?subject=Working%20with%20IdeationMax">Email us</a>
+            <button class="btn btn-ghost-light btn-lg" type="button" data-open-assistant hidden>Ask our AI assistant</button>
+          </div>
+        </div>
+        <aside class="contact-offer" data-offer-block>
+          <p class="hero-offer-tag">AI proof of concept · <span data-offer="discount">50%</span> off</p>
+          <p class="contact-offer-text">Offer ends in</p>
+          <div class="countdown countdown-dark" data-countdown="2027-03-21T23:59:59-04:00" role="timer" aria-label="Time left in the offer">
+            <div><span data-unit="days">--</span><small>days</small></div>
+            <div><span data-unit="hours">--</span><small>hours</small></div>
+            <div><span data-unit="minutes">--</span><small>min</small></div>
+            <div><span data-unit="seconds">--</span><small>sec</small></div>
+          </div>
+          <p class="countdown-end">Expires <span data-offer="end-date">March 21, 2027</span> · <a href="/#offer">What's included</a></p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="/">Ideation<span>Max</span></a>
+      <p>© <span id="year">2026</span> IdeationMax. AI product and cloud engineering. Toronto, Canada.</p>
+      <ul>
+        <li><a href="tel:+16478724666">647-872-4666</a></li>
+        <li><a href="mailto:hanyelgaml@ideationmax.com">Email</a></li>
+        <li><a href="https://www.linkedin.com/in/hanyelgaml/" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://polydial.com" target="_blank" rel="noopener">PolyDial</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="../assets/config.js?v=20261213b" defer></script>
+  <script src="../assets/main.js?v=20261213b" defer></script>
+  <script src="../assets/assistant.js?v=20261213b" defer></script>
+</body>
+</html>

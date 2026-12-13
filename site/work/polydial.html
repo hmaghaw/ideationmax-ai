@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PolyDial: a multilingual AI phone agent, built solo | IdeationMax</title>
+  <meta name="description" content="Case study: how IdeationMax founder Hany Elgaml designed, built and launched PolyDial, a multilingual AI phone agent SaaS, as a single engineer directing AI tools.">
+  <link rel="canonical" href="https://ideationmax.com/work/polydial.html">
+  <meta name="theme-color" content="#172420">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://ideationmax.com/work/polydial.html">
+  <meta property="og:title" content="PolyDial: a multilingual AI phone agent, built solo | IdeationMax">
+  <meta property="og:description" content="Case study: how IdeationMax founder Hany Elgaml designed, built and launched PolyDial, a multilingual AI phone agent SaaS, as a single engineer directing AI tools.">
+  <meta property="og:image" content="https://ideationmax.com/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/styles.css?v=20261213b">
+  <link rel="stylesheet" href="../assets/case-study.css?v=20261213b">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="offer-bar" data-offer-block>
+    <div class="wrap offer-bar-inner">
+      <p><strong>AI proof of concept at <span data-offer="discount">50%</span> off.</strong> Offer ends <span data-offer="end-date">March 21, 2027</span>: <span class="countdown-inline" data-countdown="2027-03-21T23:59:59-04:00" data-format="short">limited time</span></p>
+      <a href="/#offer">See the offer</a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/" aria-label="IdeationMax home">Ideation<span>Max</span></a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="/#offer" data-offer-block>AI POC offer</a>
+        <a href="/#services">Services</a>
+        <a href="/#work">Our work</a>
+        <a href="/#about">About us</a>
+        <a class="nav-cta" href="#contact">Work with us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <section class="cs-hero" aria-labelledby="cs-title">
+      <div class="wrap">
+        <p class="crumb"><a href="/#work">Our work</a> / PolyDial · our product</p>
+        <p class="cs-kicker">PolyDial · our product</p>
+        <h1 id="cs-title">One engineer, directing AI tools, took a multilingual AI phone agent from idea to production</h1>
+        <p class="lede">PolyDial answers business calls in 52+ languages, around the clock. IdeationMax designed the architecture, built the platform with AI coding tools, and runs it on AWS.</p>
+        <dl class="cs-meta">
+          <div><dt>Type</dt><dd>IdeationMax product</dd></div>
+          <div><dt>Team</dt><dd>One engineer, AI tools</dd></div>
+          <div><dt>Stack</dt><dd>React, Python, Twilio, Stripe, AWS</dd></div>
+          <div><dt>Status</dt><dd>Live at polydial.com</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="cs-body">
+      <div class="wrap">
+
+        <section class="cs-block" id="walkthrough">
+          <h2>Demo</h2>
+          <div class="cs-text">
+            <div class="video-frame">
+              <video src="../assets/media/polydial-restaurant-concept-demo.mp4" controls preload="metadata" playsinline></video>
+            </div>
+            <p class="caption">Concept demo for restaurants: an illustration with AI-generated voices, not a recording of a live deployment. The restaurant, menu and order are fictional.</p>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>The problem</h2>
+          <div class="cs-text">
+            <p>Small and mid-sized businesses lose customers on the phone. Calls ring out when staff are busy or the office is closed, and in diverse cities many callers would rather speak a language the person on shift doesn't. Call centres and extra staff cost more than most of these businesses can justify.</p>
+            <p>We set out to build one product that answers every call, in the caller's language, around the clock, and that a business owner can set up without an engineering team.</p>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>What we built</h2>
+          <div class="cs-text">
+            <p>PolyDial is a self-serve SaaS that gives a business an AI phone agent on a real phone number. The agent holds natural conversations in 52+ languages.</p>
+            <ul class="bullets">
+              <li><strong>Voice agent.</strong> Detects the caller's language and carries the whole conversation in it, for inbound and outbound calls.</li>
+              <li><strong>Customer dashboard (React).</strong> Owners create agents, choose or buy phone numbers and review call history.</li>
+              <li><strong>Billing (Stripe).</strong> Subscriptions, usage top-ups and premium number purchases.</li>
+              <li><strong>Infrastructure (AWS).</strong> All services containerized with Docker on EC2, Redis for live call state, RDS for accounts and logs, so deployments are repeatable.</li>
+              <li><strong>Go-to-market.</strong> Market research, branding, pricing and tutorial videos, produced with AI tools instead of extra hires.</li>
+            </ul>
+            <ul class="tags">
+              <li>Python</li><li>React</li><li>OpenAI API</li><li>Twilio</li><li>Stripe</li><li>Docker</li><li>AWS EC2</li><li>RDS</li><li>Redis</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="cs-block" id="architecture">
+          <h2>Architecture</h2>
+          <div class="cs-text">
+            <figure class="diagram" aria-labelledby="pd-arch-cap">
+              <svg viewBox="0 0 960 430" role="img" aria-labelledby="pd-arch-title pd-arch-desc">
+                <title id="pd-arch-title">PolyDial architecture</title>
+                <desc id="pd-arch-desc">A caller reaches a Twilio number, which streams audio to the PolyDial platform running as Docker services on AWS EC2. The platform handles speech-to-text, language detection, an LLM agent and text-to-speech, keeps live call state in Redis and stores accounts and call logs in RDS. Business owners use a React dashboard, with billing through Stripe.</desc>
+                <defs><marker id="pd-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b07a22"/></marker></defs>
+
+                <rect class="box" x="20" y="40" width="170" height="80" rx="8"/>
+                <text class="t-title" x="36" y="72">Caller</text>
+                <text class="t-sub" x="36" y="96">any language</text>
+
+                <rect class="box" x="250" y="40" width="190" height="80" rx="8"/>
+                <text class="t-title" x="266" y="72">Twilio</text>
+                <text class="t-sub" x="266" y="96">voice numbers, SMS</text>
+
+                <rect class="box box-accent" x="500" y="20" width="440" height="170" rx="8"/>
+                <text class="t-title on-dark" x="520" y="52">PolyDial platform · Docker on AWS EC2</text>
+                <text class="t-sub on-dark" x="520" y="84">• Speech-to-text and language detection</text>
+                <text class="t-sub on-dark" x="520" y="108">• LLM conversation agent (OpenAI API)</text>
+                <text class="t-sub on-dark" x="520" y="132">• Text-to-speech in the caller's language</text>
+                <text class="t-sub on-dark" x="520" y="156">• Python API: agents, numbers, call logs</text>
+
+                <rect class="box" x="500" y="250" width="200" height="70" rx="8"/>
+                <text class="t-title" x="516" y="280">Redis</text>
+                <text class="t-sub" x="516" y="302">live call state</text>
+
+                <rect class="box" x="740" y="250" width="200" height="70" rx="8"/>
+                <text class="t-title" x="756" y="280">Amazon RDS</text>
+                <text class="t-sub" x="756" y="302">accounts, agents, call logs</text>
+
+                <rect class="box" x="20" y="250" width="170" height="70" rx="8"/>
+                <text class="t-title" x="36" y="280">Business owner</text>
+                <text class="t-sub" x="36" y="302">sets up the agent</text>
+
+                <rect class="box" x="250" y="250" width="190" height="70" rx="8"/>
+                <text class="t-title" x="266" y="280">React dashboard</text>
+                <text class="t-sub" x="266" y="302">agents, numbers, logs</text>
+
+                <rect class="box" x="250" y="350" width="190" height="64" rx="8"/>
+                <text class="t-title" x="266" y="378">Stripe</text>
+                <text class="t-sub" x="266" y="399">plans, top-ups, numbers</text>
+
+                <path class="wire" d="M190 80H248" marker-end="url(#pd-arr)"/>
+                <text class="wire-label" x="198" y="70">call</text>
+                <path class="wire" d="M440 80H498" marker-end="url(#pd-arr)"/>
+                <text class="wire-label" x="446" y="70">audio</text>
+                <path class="wire" d="M600 190V248" marker-end="url(#pd-arr)"/>
+                <path class="wire" d="M840 190V248" marker-end="url(#pd-arr)"/>
+                <path class="wire" d="M190 285H248" marker-end="url(#pd-arr)"/>
+                <path class="wire" d="M345 250V160H498" marker-end="url(#pd-arr)"/>
+                <text class="wire-label" x="356" y="152">config, logs</text>
+                <path class="wire" d="M345 320V348" marker-end="url(#pd-arr)"/>
+              </svg>
+              <figcaption id="pd-arch-cap" class="caption">Simplified view. One platform serves many businesses; each business gets its own agents, numbers and billing.</figcaption>
+            </figure>
+            <table class="cs-table">
+              <thead><tr><th>Layer</th><th>What it does</th><th>Built with</th></tr></thead>
+              <tbody>
+                <tr><td>Telephony</td><td>Inbound and outbound calls, audio streaming, SMS</td><td>Twilio</td></tr>
+                <tr><td>Conversation</td><td>Speech recognition, language detection, LLM agent, speech synthesis</td><td>OpenAI API and speech services</td></tr>
+                <tr><td>Platform</td><td>Multi-tenant accounts, agents, call state, call logs</td><td>Python, Docker on EC2, Redis, RDS</td></tr>
+                <tr><td>Customer app</td><td>Agent setup, phone numbers, call history</td><td>React</td></tr>
+                <tr><td>Billing</td><td>Subscriptions, usage top-ups, premium number purchases</td><td>Stripe</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>How we built it with AI</h2>
+          <div class="cs-text">
+            <p>PolyDial was built by one engineer, our founder Hany Elgaml. He treated AI coding tools as a junior development team and kept the decisions that make or break a product in senior hands. This is the same way we work on client projects.</p>
+            <ol class="steps">
+              <li><strong>Senior-owned design.</strong> The architecture and key design decisions came first, and every AI-generated change was measured against them.</li>
+              <li><strong>Replit and Windsurf as backend accelerators.</strong> Scoped tasks against that design, with every change reviewed, tested and integrated by hand.</li>
+              <li><strong>ChatGPT for UI prototyping.</strong> Fast iterations on dashboard screens, then turned into production React components.</li>
+              <li><strong>Manus for go-to-market.</strong> Market research, branding, pricing strategy and tutorial videos, covering work that would normally need a separate team.</li>
+              <li><strong>Senior-owned delivery.</strong> Integration, Docker builds and deployment to AWS were never delegated, so what runs in production is always understood code.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>Numbers</h2>
+          <div class="cs-text">
+            <dl class="numbers">
+              <div><dt>52+</dt><dd>languages supported</dd></div>
+              <div><dt>1</dt><dd>engineer, idea to production</dd></div>
+            </dl>
+            
+          </div>
+        </section>
+
+        <section class="cs-block">
+          <h2>Links</h2>
+          <div class="cs-text">
+            <div class="cs-links">
+              <a class="btn btn-primary" href="https://polydial.com" target="_blank" rel="noopener">Visit polydial.com</a>
+              <a class="btn btn-ghost" href="#walkthrough">Watch the demo</a>
+              <a class="btn btn-ghost" href="/#contact">Build something like this with us</a>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <aside class="cs-next" aria-label="Next case study">
+      <div class="wrap">
+        <div>
+          <p>Next case study</p>
+          <a class="next-title" href="/work/prompt-to-app.html">Prompt-to-app generator</a>
+        </div>
+        <a class="btn btn-ghost" href="/#work">All our work</a>
+      </div>
+    </aside>
+
+    <!-- Contact -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <div class="wrap contact-grid">
+        <div>
+          <h2 id="contact-title">Work with us</h2>
+          <p>Have an idea like this? A short call is the fastest way to find out what AI can do for your business.</p>
+          <div class="actions">
+            <a class="btn btn-brass btn-lg" href="tel:+16478724666">Call now: 647-872-4666</a>
+            <a class="btn btn-ghost-light btn-lg" href="mailto:hanyelgaml@ideationmax.com?subject=Working%20with%20IdeationMax">Email us</a>
+            <button class="btn btn-ghost-light btn-lg" type="button" data-open-assistant hidden>Ask our AI assistant</button>
+          </div>
+        </div>
+        <aside class="contact-offer" data-offer-block>
+          <p class="hero-offer-tag">AI proof of concept · <span data-offer="discount">50%</span> off</p>
+          <p class="contact-offer-text">Offer ends in</p>
+          <div class="countdown countdown-dark" data-countdown="2027-03-21T23:59:59-04:00" role="timer" aria-label="Time left in the offer">
+            <div><span data-unit="days">--</span><small>days</small></div>
+            <div><span data-unit="hours">--</span><small>hours</small></div>
+            <div><span data-unit="minutes">--</span><small>min</small></div>
+            <div><span data-unit="seconds">--</span><small>sec</small></div>
+          </div>
+          <p class="countdown-end">Expires <span data-offer="end-date">March 21, 2027</span> · <a href="/#offer">What's included</a></p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="wordmark" href="/">Ideation<span>Max</span></a>
+      <p>© <span id="year">2026</span> IdeationMax. AI product and cloud engineering. Toronto, Canada.</p>
+      <ul>
+        <li><a href="tel:+16478724666">647-872-4666</a></li>
+        <li><a href="mailto:hanyelgaml@ideationmax.com">Email</a></li>
+        <li><a href="https://www.linkedin.com/in/hanyelgaml/" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://polydial.com" target="_blank" rel="noopener">PolyDial</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="../assets/config.js?v=20261213b" defer></script>
+  <script src="../assets/main.js?v=20261213b" defer></script>
+  <script src="../assets/assistant.js?v=20261213b" defer></script>
+</body>
+</html>
