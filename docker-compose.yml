@@ -14,11 +14,6 @@ services:
       OFFER_END_DATE: ${OFFER_END_DATE:-2027-03-21}
       OFFER_END_TIME: ${OFFER_END_TIME:-23:59}
       OFFER_UTC_OFFSET: ${OFFER_UTC_OFFSET:--04:00}
-      # PolyDial AI assistant on the site (all optional; leave empty to hide)
-      POLYDIAL_AGENT_PHONE: ${POLYDIAL_AGENT_PHONE:-}
-      POLYDIAL_CHAT_URL: ${POLYDIAL_CHAT_URL:-}
-      POLYDIAL_CALLBACK_URL: ${POLYDIAL_CALLBACK_URL:-}
-      POLYDIAL_API_KEY: ${POLYDIAL_API_KEY:-}
     read_only: true
     tmpfs:
       - /tmp
@@ -26,3 +21,53 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  # AI assistant: chat, voice, booking and the Twilio phone line. Reached only through the web container.
+  assistant:
+    build: ./assistant
+    image: ideationmax-assistant:latest
+    container_name: ideationmax-assistant
+    restart: unless-stopped
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-claude}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
+      ASSISTANT_EFFORT: ${ASSISTANT_EFFORT:-low}
+      OFFER_DISCOUNT: ${OFFER_DISCOUNT:-50}
+      OFFER_END_DATE: ${OFFER_END_DATE:-2027-03-21}
+      BOOKING_TIMEZONE: ${BOOKING_TIMEZONE:-America/Toronto}
+      BOOKING_DAYS: ${BOOKING_DAYS:-Mon,Tue,Wed,Thu,Fri}
+      BOOKING_START: ${BOOKING_START:-10:00}
+      BOOKING_END: ${BOOKING_END:-16:00}
+      BOOKING_SLOT_MINUTES: ${BOOKING_SLOT_MINUTES:-30}
+      BOOKING_MIN_NOTICE_HOURS: ${BOOKING_MIN_NOTICE_HOURS:-12}
+      BOOKING_HORIZON_DAYS: ${BOOKING_HORIZON_DAYS:-21}
+      BOOKING_MEETING_LINK: ${BOOKING_MEETING_LINK:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      NOTIFY_EMAIL: ${NOTIFY_EMAIL:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER:-}
+      TWILIO_LANGUAGE: ${TWILIO_LANGUAGE:-en-US}
+      TWILIO_VOICE: ${TWILIO_VOICE:-Polly.Joanna-Neural}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://ideationmax.com}
+    volumes:
+      - assistant-data:/data   # bookings database
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  assistant-data:

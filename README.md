@@ -4,12 +4,15 @@ Redesigned static version of https://ideationmax.com, served by an unprivileged 
 
 ```
 ideationmax/
-├── .env                      # PORT the site is published on (127.0.0.1:PORT)
+├── .env                      # your settings: port, offer, AI assistant keys (from .env.example)
 ├── .env.example              # template for .env
 ├── docker-compose.yml        # the only way the site is run
 ├── Dockerfile
-├── docker/40-site-config.sh  # start-up: .env settings -> /assets/config.js and assistant proxy
-├── nginx/default.conf        # container's nginx: gzip, caching, security headers, /healthz
+├── docker/40-site-config.sh  # start-up: offer settings in .env -> /assets/config.js
+├── nginx/default.conf        # container's nginx: caching, security headers, /api and /twilio to the assistant
+├── assistant/                # AI assistant service: chat, voice, booking, Twilio phone line
+│   ├── app/                  # FastAPI app, Claude calls, booking store, knowledge.md
+│   └── tests/                # pytest suite
 ├── deploy/
 │   ├── ideationmax.com.conf  # host nginx server block (HTTPS proxy)
 │   └── setup-host.sh         # one-time server setup + certificate
@@ -22,9 +25,9 @@ ideationmax/
         ├── styles.css        # design tokens at the top (:root)
         ├── case-study.css    # case study pages and company home page components
         ├── media/            # self-hosted video
-        ├── main.js           # mobile menu, active nav, offer countdown, PolyDial call panel
-        ├── assistant.js      # "Ask our AI assistant" widget (PolyDial voice and text)
-        ├── config.js         # offer and assistant settings (replaced from .env in the container)
+        ├── main.js           # mobile menu, active nav, offer countdown
+        ├── assistant.js      # "Ask our AI assistant" widget: chat, talk, book, call
+        ├── config.js         # offer settings (replaced from .env in the container)
         ├── favicon.svg, og.png
         └── fonts/            # Schibsted Grotesk + Newsreader (SIL OFL)
 ```
@@ -93,7 +96,7 @@ The container listens on `127.0.0.1:PORT` only (8081 by default, set in `.env`).
 
 ```
 internet ──443──> host nginx ─┬─ polydial.com    ──> PolyDial (unchanged)
-                              └─ ideationmax.com ──> 127.0.0.1:PORT ──> ideationmax-web container
+                              └─ ideationmax.com ──> 127.0.0.1:PORT ──> ideationmax-web container ──> ideationmax-assistant (/api, /twilio)
 ```
 
 ### 1. Point DNS at the server
@@ -219,18 +222,38 @@ After changing them, run `docker compose up -d` (no rebuild needed). At start-up
 
 If a value is missing from `.env`, the default shown above is used. `site/assets/config.js` holds the same defaults for previews without Docker.
 
-## PolyDial AI assistant (set in `.env`)
+## AI assistant (PolyDial showcase)
 
-Every page can show an "Ask our AI assistant" button that opens a small panel where visitors talk to a PolyDial agent. Each part turns on when its setting is filled in, and the button stays hidden while none are:
+The `assistant` service (folder `assistant/`, Python + FastAPI, using Claude, OpenAI, Gemini or DeepSeek) runs next to the website in the same `docker compose`. It shows visitors what PolyDial does for a business:
 
-| Setting | Shows | Notes |
-|---|---|---|
-| `POLYDIAL_AGENT_PHONE` | "Call the assistant" button | Number of a PolyDial agent set up to answer questions about IdeationMax, demos and the offer |
-| `POLYDIAL_CHAT_URL` | Text chat | The site POSTs `{"messages":[{"role":"user","content":"..."}],"page":"/"}` to `/assistant/chat`; nginx forwards it here; expects `{"reply":"..."}` |
-| `POLYDIAL_CALLBACK_URL` | "Have it call me" form | The site POSTs `{"name","phone","consent":true,"source"}` to `/assistant/callback`; nginx forwards it here; any 2xx is success |
-| `POLYDIAL_API_KEY` | | Added by nginx as `Authorization: Bearer <key>`; never sent to the browser |
+- **Chat**: the "Ask our AI assistant" button on every page opens a chat that knows the company, the founder, our delivered work, the AI POC offer and how to reach us (`assistant/app/knowledge.md`, edit it and rebuild to change what it knows).
+- **Talk**: the "Talk" button lets visitors ask out loud and hear the answer, in 11 languages (Chrome, Edge and Safari; Firefox users can type).
+- **Book**: visitors book an intro call, a demo or a POC kickoff, either by asking the assistant or with the "Book a call" form. Free times follow the `BOOKING_*` settings, double bookings are refused, each booking gets a calendar (.ics) file, and optional e-mails go to you and to the visitor.
+- **Phone**: with Twilio set up, callers to your Twilio number talk to the same assistant, which can also book for them.
 
-The browser only ever talks to ideationmax.com, so the strict Content-Security-Policy stays as it is. The assistant endpoints accept POST only and are rate-limited to 10 requests a minute per visitor. After changing these settings, run `docker compose up -d`.
+Each part switches on from `.env` (see `.env.example`):
+
+| Setting | Needed for |
+|---|---|
+| `LLM_PROVIDER` | Which AI provider answers: `claude` (default), `openai`, `gemini` or `deepseek` |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | The key for the provider you picked. Chat, talk and phone need it; without it only the booking form shows |
+| `ASSISTANT_MODEL` | Leave empty for the provider's default: `claude-opus-5-5`, `gpt-6-luna`, `gemini-3.8-flash` or `deepseek-flash`. A model name from another provider is ignored |
+| `ASSISTANT_EFFORT` | Claude only: effort (default `low`, for quick replies) |
+| `LLM_BASE_URL` | Optional, `openai` provider only: another OpenAI-compatible endpoint, such as Azure OpenAI or OpenRouter |
+| `BOOKING_*` | Booking hours, days, slot length, notice and how far ahead |
+| `ADMIN_TOKEN` | Listing bookings: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://ideationmax.com/api/admin/bookings` |
+| `SMTP_*`, `NOTIFY_EMAIL` | Booking confirmation e-mails (optional) |
+| `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `PUBLIC_BASE_URL` | Phone line. In Twilio, set the number's "A call comes in" webhook to `https://ideationmax.com/twilio/voice` (HTTP POST) |
+
+Bookings are stored in the `assistant-data` Docker volume. The website keeps working if the assistant is stopped: the button simply does not appear. The browser only talks to ideationmax.com (`/api/...`, `/twilio/...`), nginx rate-limits the chat to 12 messages a minute per visitor, and Twilio requests are checked with Twilio's signature. The API key never reaches the browser.
+
+To switch provider, change `LLM_PROVIDER` and its key in `.env`, then run `docker compose up -d`. Claude uses the Claude Messages API; OpenAI, Gemini and DeepSeek use each provider's OpenAI-compatible Chat Completions API. The knowledge, booking tools and phone line work the same on all four.
+
+Run the assistant's tests with:
+
+```
+cd assistant && pip install -r requirements.txt pytest httpx && python -m pytest -q tests
+```
 
 ## Deploying an update
 

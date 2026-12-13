@@ -1,3 +1,6 @@
 .DS_Store
 *.zip
 .env
+__pycache__/
+.pytest_cache/
+*.pyc

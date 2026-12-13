@@ -1,148 +1,256 @@
-// "Ask our AI assistant": a PolyDial agent visitors can call, ask to call them back, or chat with by text.
-// Settings come from window.IDEATIONMAX_ASSISTANT (assets/config.js, generated from .env in the container):
-//   phone     PolyDial agent number to call (shows "Call the assistant")
-//   callback  true when the server proxies /assistant/callback to PolyDial (shows "Have it call you")
-//   chat      true when the server proxies /assistant/chat to PolyDial (shows the text chat)
-// With none of them set, nothing is shown.
+// IdeationMax AI assistant widget: chat by text, talk by voice, book a call or demo, or call by phone.
+// A live showcase of what PolyDial does for a business. Talks only to this site's own /api/ (see assistant/).
+// Reads /api/config to find which features are on; if the assistant service isn't running, nothing is shown.
 (() => {
-  const cfg = window.IDEATIONMAX_ASSISTANT || {};
-  const phone = (cfg.phone || '').trim();
-  const hasCallback = cfg.callback === true;
-  const hasChat = cfg.chat === true;
-  if (!phone && !hasCallback && !hasChat) return;
-
-  const tel = phone.replace(/[^\d+]/g, '');
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
     Object.entries(attrs).forEach(([k, v]) => {
+      if (v === false || v == null) return;
       if (k === 'class') n.className = v;
       else if (k === 'text') n.textContent = v;
-      else n.setAttribute(k, v);
+      else n.setAttribute(k, v === true ? '' : v);
     });
-    kids.flat().forEach((k) => k && n.append(k));
+    kids.flat().forEach((k) => k != null && n.append(k));
     return n;
   };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const LANGS = [
+    ['en-US', 'English'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['ar-EG', 'العربية'], ['pt-BR', 'Português'],
+    ['de-DE', 'Deutsch'], ['it-IT', 'Italiano'], ['hi-IN', 'हिन्दी'], ['zh-CN', '中文'], ['ur-PK', 'اردو'], ['tl-PH', 'Tagalog'],
+  ];
+  const KINDS = [['intro_call', 'Intro call'], ['demo', 'PolyDial / AI demo'], ['poc', 'AI proof of concept discussion']];
 
-  // ----- Launcher button -----
-  const launcher = el('button', { class: 'ai-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'ai-panel' },
-    el('span', { class: 'ai-launcher-dot', 'aria-hidden': 'true' }),
-    el('span', { text: 'Ask our AI assistant' }));
+  const start = async () => {
+    let cfg;
+    try {
+      const r = await fetch('/api/config', { headers: { Accept: 'application/json' } });
+      if (!r.ok) return;
+      cfg = await r.json();
+    } catch (e) { return; }
+    if (!cfg.chat && !cfg.booking && !cfg.phone) return;
+    const voiceOk = cfg.voice && !!SR && 'speechSynthesis' in window;
 
-  // ----- Panel -----
-  const panel = el('section', { class: 'ai-panel', id: 'ai-panel', role: 'dialog', 'aria-label': 'IdeationMax AI assistant', hidden: '' });
-  const close = el('button', { class: 'ai-close', type: 'button', 'aria-label': 'Close' }, '×');
-  panel.append(el('header', { class: 'ai-head' },
-    el('div', {},
-      el('p', { class: 'ai-title', text: 'IdeationMax AI assistant' }),
-      el('p', { class: 'ai-sub', text: 'Powered by PolyDial · speaks 52+ languages' })),
-    close));
+    // ---------- shell ----------
+    const launcher = el('button', { class: 'ai-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'ai-panel' },
+      el('span', { class: 'ai-launcher-dot', 'aria-hidden': 'true' }), el('span', { text: cfg.chat ? 'Ask our AI assistant' : 'Book a call' }));
+    const panel = el('section', { class: 'ai-panel', id: 'ai-panel', role: 'dialog', 'aria-label': 'IdeationMax AI assistant', hidden: true });
+    const close = el('button', { class: 'ai-close', type: 'button', 'aria-label': 'Close assistant' }, '×');
+    panel.append(el('header', { class: 'ai-head' },
+      el('div', {}, el('p', { class: 'ai-title', text: 'IdeationMax AI assistant' }),
+        el('p', { class: 'ai-sub', text: 'A live PolyDial demo: ask by text or voice, book a call' })), close));
 
-  const body = el('div', { class: 'ai-body' });
-  panel.append(body);
-  body.append(el('p', { class: 'ai-intro', text: 'Ask about a demo, our AI proof of concept offer, or your project, by voice or by text.' }));
-
-  // Voice: call the agent
-  if (tel) {
-    body.append(el('div', { class: 'ai-block' },
-      el('p', { class: 'ai-label', text: 'Talk to it now' }),
-      el('a', { class: 'btn btn-brass ai-wide', href: `tel:${tel}` }, `Call the assistant: ${phone}`),
-      el('p', { class: 'ai-note', text: 'Answers any time, in your language.' })));
-  }
-
-  // Text chat
-  if (hasChat) {
-    const log = el('div', { class: 'ai-log', 'aria-live': 'polite' });
-    const input = el('input', { name: 'message', autocomplete: 'off', maxlength: '1000', placeholder: 'Type your question…', 'aria-label': 'Your message' });
-    const send = el('button', { class: 'btn btn-primary', type: 'submit' }, 'Send');
-    const form = el('form', { class: 'ai-chat-form' }, input, send);
-    const messages = [];
-    const add = (role, text) => {
-      log.append(el('p', { class: `ai-msg ai-${role}`, text }));
-      log.scrollTop = log.scrollHeight;
+    const tabs = el('div', { class: 'ai-tabs', role: 'tablist' });
+    const body = el('div', { class: 'ai-body' });
+    panel.append(tabs, body);
+    const views = {};
+    const addTab = (id, label) => {
+      const b = el('button', { class: 'ai-tab', type: 'button', role: 'tab', 'aria-selected': 'false', 'data-tab': id }, label);
+      const v = el('div', { class: 'ai-view', role: 'tabpanel', hidden: true });
+      tabs.append(b); body.append(v); views[id] = { b, v };
+      b.addEventListener('click', () => show(id));
+      return v;
     };
-    add('assistant', 'Hi! I can tell you about our services, a demo, or the AI proof of concept offer. What would you like to know?');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      add('user', text);
-      messages.push({ role: 'user', content: text });
-      send.disabled = true;
-      const typing = el('p', { class: 'ai-msg ai-assistant ai-typing', text: '…' });
-      log.append(typing);
-      try {
-        const r = await fetch('/assistant/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: messages.slice(-12), page: location.pathname }),
-        });
-        if (!r.ok) throw new Error(r.status);
-        const j = await r.json();
-        const reply = String(j.reply || j.message || '').trim() || 'Sorry, I have no answer for that. Please call or email us.';
-        typing.remove();
-        add('assistant', reply);
-        messages.push({ role: 'assistant', content: reply });
-      } catch (err) {
-        typing.remove();
-        add('assistant', tel ? `Sorry, the chat isn't available right now. You can call our assistant at ${phone}.` : "Sorry, the chat isn't available right now. Please use the contact details on this page.");
-      }
-      send.disabled = false;
-      input.focus();
+    const show = (id) => Object.entries(views).forEach(([k, { b, v }]) => {
+      b.setAttribute('aria-selected', String(k === id));
+      v.hidden = k !== id;
+      if (k === id && k === 'book') loadSlots();
     });
-    body.append(el('div', { class: 'ai-block' }, el('p', { class: 'ai-label', text: 'Chat by text' }), log, form));
-  }
 
-  // Voice: callback
-  if (hasCallback) {
-    const status = el('p', { class: 'ai-status', role: 'status' });
-    const form = el('form', { class: 'ai-form', novalidate: '' },
-      el('label', {}, el('span', { text: 'Your name' }), el('input', { name: 'name', autocomplete: 'name', required: '', maxlength: '80' })),
-      el('label', {}, el('span', { text: 'Phone number' }), el('input', { name: 'phone', type: 'tel', autocomplete: 'tel', required: '', maxlength: '25', placeholder: '+1 416 555 0123' })),
-      el('label', { class: 'ai-check' }, el('input', { name: 'consent', type: 'checkbox', required: '' }),
-        el('span', { text: 'I agree to receive one call from the IdeationMax AI assistant at this number.' })),
-      el('button', { class: 'btn btn-primary ai-wide', type: 'submit' }, 'Have it call me'),
-      status);
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = Object.fromEntries(new FormData(form));
-      const digits = String(data.phone || '').replace(/[^\d+]/g, '');
-      if (!data.name || digits.replace('+', '').length < 10 || !data.consent) {
-        status.textContent = 'Please add your name, a full phone number, and tick the box.';
-        return;
-      }
-      form.querySelector('button').disabled = true;
-      status.textContent = 'Requesting the call…';
-      try {
-        const r = await fetch('/assistant/callback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: data.name, phone: digits, consent: true, source: location.pathname }),
+    // ---------- chat ----------
+    let history = [];
+    try { history = JSON.parse(sessionStorage.getItem('imx-chat') || '[]'); } catch (e) { history = []; }
+    let speakReplies = false;
+    let lang = navigator.language || 'en-US';
+    if (!LANGS.some(([c]) => c === lang)) lang = (LANGS.find(([c]) => c.slice(0, 2) === lang.slice(0, 2)) || LANGS[0])[0];
+
+    if (cfg.chat) {
+      const v = addTab('chat', voiceOk ? 'Chat or talk' : 'Chat');
+      const log = el('div', { class: 'ai-log', 'aria-live': 'polite' });
+      const input = el('input', { name: 'message', autocomplete: 'off', maxlength: '1000', placeholder: 'Ask about a demo, the offer, our work…', 'aria-label': 'Your message' });
+      const send = el('button', { class: 'btn btn-primary', type: 'submit' }, 'Send');
+      const form = el('form', { class: 'ai-chat-form' }, input, send);
+      const add = (role, text, booking) => {
+        const p = el('div', { class: `ai-msg ai-${role}` }, el('p', { text }));
+        if (booking) {
+          p.append(el('a', { class: 'ai-ics', href: `/api/bookings/${encodeURIComponent(booking.id)}.ics`, download: 'ideationmax-booking.ics' }, `Add this booking (${booking.kind_label}) to your calendar`));
+        }
+        log.append(p);
+        log.scrollTop = log.scrollHeight;
+      };
+      add('assistant', 'Hi! I can tell you about IdeationMax, our founder, our work and the AI proof of concept offer, and book you a call or demo.' + (voiceOk ? ' Type, or press Talk and ask out loud.' : ''));
+      history.forEach((m) => add(m.role, m.content));
+
+      const speak = (text) => {
+        if (!speakReplies || !('speechSynthesis' in window)) return;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        const voice = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+        if (voice) u.voice = voice;
+        speechSynthesis.speak(u);
+      };
+
+      const ask = async (raw, mode) => {
+        const text = raw.trim();
+        if (!text) return;
+        add('user', text);
+        history.push({ role: 'user', content: text });
+        send.disabled = true;
+        const typing = el('div', { class: 'ai-msg ai-assistant ai-typing' }, el('p', { text: 'Thinking…' }));
+        log.append(typing); log.scrollTop = log.scrollHeight;
+        let reply;
+        let booking = null;
+        try {
+          const r = await fetch('/api/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages: history.slice(-20), mode }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.status === 429) reply = 'You are sending messages a bit fast. Please wait a moment and try again.';
+          else if (!r.ok) throw new Error(String(r.status));
+          else { reply = j.reply; booking = (j.bookings || [])[0] || null; }
+        } catch (e) {
+          reply = "Sorry, I can't answer right now. You can book a call in the Book tab or call 647-872-4666.";
+        }
+        typing.remove();
+        add('assistant', reply, booking);
+        history.push({ role: 'assistant', content: reply });
+        try { sessionStorage.setItem('imx-chat', JSON.stringify(history.slice(-30))); } catch (e) { /* private mode */ }
+        speak(reply);
+        send.disabled = false;
+      };
+      form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value; input.value = ''; ask(t, 'text'); input.focus(); });
+      v.append(log, form);
+
+      if (voiceOk) {
+        const mic = el('button', { class: 'ai-mic', type: 'button', 'aria-pressed': 'false' },
+          el('span', { class: 'ai-mic-icon', 'aria-hidden': 'true' }), el('span', { class: 'ai-mic-label', text: 'Talk' }));
+        const langSel = el('select', { class: 'ai-lang', 'aria-label': 'Language you will speak' }, LANGS.map(([c, n]) => el('option', { value: c, selected: c === lang }, n)));
+        const spk = el('label', { class: 'ai-speak' }, el('input', { type: 'checkbox' }), el('span', { text: 'Speak answers' }));
+        const spkBox = spk.querySelector('input');
+        langSel.addEventListener('change', () => { lang = langSel.value; });
+        spkBox.addEventListener('change', () => { speakReplies = spkBox.checked; if (!speakReplies) speechSynthesis.cancel(); });
+        let rec = null;
+        mic.addEventListener('click', () => {
+          if (rec) { rec.stop(); return; }
+          speechSynthesis.cancel();
+          speakReplies = true; spkBox.checked = true;
+          rec = new SR();
+          rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 1;
+          let finalText = '';
+          mic.classList.add('listening'); mic.setAttribute('aria-pressed', 'true'); mic.querySelector('.ai-mic-label').textContent = 'Listening… tap to stop';
+          rec.onresult = (ev) => {
+            let interim = '';
+            for (const r of ev.results) { if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
+            input.value = finalText || interim;
+          };
+          rec.onend = () => {
+            mic.classList.remove('listening'); mic.setAttribute('aria-pressed', 'false'); mic.querySelector('.ai-mic-label').textContent = 'Talk';
+            rec = null;
+            const t = input.value; input.value = '';
+            if (t.trim()) ask(t, 'voice');
+          };
+          rec.onerror = (ev) => { if (ev.error === 'not-allowed') add('assistant', 'Microphone access is blocked. Allow it in your browser, or type your question.'); };
+          rec.start();
         });
-        if (!r.ok) throw new Error(r.status);
-        status.textContent = 'Done. The assistant will call you in a moment.';
-      } catch (err) {
-        status.textContent = tel ? `That didn't work. Please call ${phone} instead.` : "That didn't work. Please use the contact details on this page.";
-        form.querySelector('button').disabled = false;
+        v.append(el('div', { class: 'ai-voice' }, mic, langSel, spk));
       }
-    });
-    body.append(el('details', { class: 'ai-block ai-details' }, el('summary', { class: 'ai-label', text: 'Or have it call you' }), form));
-  }
+    }
 
-  // ----- Open / close -----
-  const setOpen = (open) => {
-    panel.hidden = !open;
-    launcher.setAttribute('aria-expanded', String(open));
-    launcher.classList.toggle('open', open);
-    if (open) (panel.querySelector('input, a.btn') || close).focus();
+    // ---------- booking ----------
+    let slotsLoaded = false;
+    const slotSel = el('select', { name: 'start', required: true, 'aria-label': 'Time' }, el('option', { value: '', text: 'Loading times…' }));
+    const loadSlots = async () => {
+      if (slotsLoaded) return;
+      slotsLoaded = true;
+      try {
+        const j = await (await fetch('/api/slots?days=14')).json();
+        slotSel.textContent = '';
+        if (!j.slots.length) { slotSel.append(el('option', { value: '', text: 'No open times. Please call us.' })); return; }
+        slotSel.append(el('option', { value: '', text: `Choose a time (${j.minutes} min)` }));
+        const groups = {};
+        j.slots.forEach((s) => { const [day, time] = s.label.split(', '); (groups[day] = groups[day] || []).push([s.start, time || s.label]); });
+        Object.entries(groups).forEach(([day, list]) => {
+          slotSel.append(el('optgroup', { label: day }, list.map(([value, label]) => el('option', { value }, label))));
+        });
+      } catch (e) {
+        slotsLoaded = false; slotSel.textContent = ''; slotSel.append(el('option', { value: '', text: 'Could not load times' }));
+      }
+    };
+    if (cfg.booking) {
+      const v = addTab('book', 'Book a call');
+      const status = el('p', { class: 'ai-status', role: 'status' });
+      const form = el('form', { class: 'ai-form', novalidate: true },
+        el('label', {}, el('span', { text: 'What would you like?' }), el('select', { name: 'kind' }, KINDS.map(([k, n]) => el('option', { value: k }, n)))),
+        el('label', {}, el('span', { text: 'When (Toronto time)' }), slotSel),
+        el('label', {}, el('span', { text: 'Your name' }), el('input', { name: 'name', autocomplete: 'name', maxlength: '80', required: true })),
+        el('label', {}, el('span', { text: 'Email' }), el('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: '200' })),
+        el('label', {}, el('span', { text: 'Phone (optional)' }), el('input', { name: 'phone', type: 'tel', autocomplete: 'tel', maxlength: '25' })),
+        el('label', {}, el('span', { text: 'What would you like to discuss? (optional)' }), el('input', { name: 'notes', maxlength: '500' })),
+        el('label', { class: 'ai-check' }, el('input', { name: 'consent', type: 'checkbox' }), el('span', { text: 'IdeationMax may contact me about this booking.' })),
+        el('button', { class: 'btn btn-primary ai-wide', type: 'submit' }, 'Book it'), status);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(form));
+        if (!d.start || !d.name || !(d.email || d.phone) || !d.consent) {
+          status.textContent = 'Please pick a time, add your name and an email or phone, and tick the box.';
+          return;
+        }
+        const btn = form.querySelector('button[type=submit]');
+        btn.disabled = true; status.textContent = 'Booking…';
+        try {
+          const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, consent: true }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            status.textContent = j.error || 'That did not work. Please try another time.';
+            slotsLoaded = false; loadSlots(); btn.disabled = false;
+            return;
+          }
+          form.replaceWith(el('div', { class: 'ai-done' },
+            el('p', { class: 'ai-label', text: 'You are booked!' }),
+            el('p', { text: `${j.kind_label}: ${j.start_local}.` }),
+            el('a', { class: 'btn btn-ghost ai-wide', href: `/api/bookings/${encodeURIComponent(j.id)}.ics`, download: 'ideationmax-booking.ics' }, 'Add to my calendar')));
+        } catch (err) {
+          status.textContent = 'That did not work. Please try again or call 647-872-4666.';
+          btn.disabled = false;
+        }
+      });
+      v.append(el('p', { class: 'ai-intro', text: 'Pick a time for an intro call or a live demo. You can also just ask the assistant to book it for you.' }), form);
+    }
+
+    // ---------- phone ----------
+    if (cfg.phone) {
+      const v = addTab('call', 'Call');
+      const tel = cfg.phone.replace(/[^\d+]/g, '');
+      v.append(
+        el('p', { class: 'ai-intro', text: 'Call our AI phone assistant: the same assistant as here, answering by voice, and it can book a call for you. This is what PolyDial does for businesses.' }),
+        el('a', { class: 'btn btn-brass ai-wide', href: `tel:${tel}` }, `Call ${cfg.phone}`),
+        el('p', { class: 'ai-note', text: 'Available 24/7.' }));
+    }
+
+    show(Object.keys(views)[0]);
+
+    // ---------- open / close ----------
+    const setOpen = (open, tab) => {
+      panel.hidden = !open;
+      launcher.setAttribute('aria-expanded', String(open));
+      launcher.classList.toggle('open', open);
+      if (open) {
+        if (tab && views[tab]) show(tab);
+        const field = panel.querySelector('.ai-view:not([hidden]) input, .ai-view:not([hidden]) select');
+        (field || close).focus();
+      }
+    };
+    launcher.addEventListener('click', () => setOpen(panel.hidden));
+    close.addEventListener('click', () => { setOpen(false); launcher.focus(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); launcher.focus(); } });
+    document.querySelectorAll('[data-open-assistant]').forEach((b) => {
+      b.hidden = false;
+      b.addEventListener('click', (e) => { e.preventDefault(); setOpen(true, b.dataset.openAssistant || null); });
+    });
+    document.body.append(panel, launcher);
   };
-  launcher.addEventListener('click', () => setOpen(panel.hidden));
-  close.addEventListener('click', () => { setOpen(false); launcher.focus(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); launcher.focus(); } });
-  document.querySelectorAll('[data-open-assistant]').forEach((b) => {
-    b.hidden = false;
-    b.addEventListener('click', (e) => { e.preventDefault(); setOpen(true); });
-  });
 
-  document.body.append(panel, launcher);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

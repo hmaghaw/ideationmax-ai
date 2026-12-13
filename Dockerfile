@@ -11,7 +11,7 @@ COPY --chown=nginx:nginx nginx/default.conf /etc/nginx/conf.d/default.conf
 # Site content
 COPY --chown=nginx:nginx site/ /usr/share/nginx/html/
 
-# Site settings: at start-up, turns OFFER_* and POLYDIAL_* in .env into /tmp/site/config.js and assistant.conf
+# Site settings: at start-up, turns OFFER_* in .env into /tmp/site/config.js (served as /assets/config.js)
 COPY --chmod=755 docker/40-site-config.sh /docker-entrypoint.d/40-site-config.sh
 
 USER nginx
