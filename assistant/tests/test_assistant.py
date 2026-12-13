@@ -12,7 +12,7 @@ VISITOR = "visitor@example.com"
 
 def test_no_cppib_anywhere():
     here = Path(__file__).resolve()
-    files = [here.parents[1] / "app" / "knowledge.md", *here.parents[2].glob("site/**/*.html")]
+    files = [here.parents[1] / "config" / "knowledge.md", here.parents[1] / "config" / "prompt.md", *here.parents[2].glob("site/**/*.html")]
     for f in files:
         body = f.read_text(encoding="utf-8").lower()
         assert "cppib" not in body and "canada pension" not in body, f
@@ -65,3 +65,21 @@ def test_booking_error_goes_back_to_the_model(settings):
 def test_refusal_is_handled(settings):
     fake = FakeClaude([resp("refusal")])
     assert "can't help" in asyncio.run(Assistant(settings, BookingStore(settings), client=fake).reply([{"role": "user", "content": "x"}])).reply
+
+
+def test_prompt_files_are_read_from_the_config_folder(settings, tmp_path, monkeypatch):
+    import app.llm as llm
+    (tmp_path / "prompt.md").write_text("<!-- note for Hany -->\nYou are a test assistant.", encoding="utf-8")
+    (tmp_path / "knowledge.md").write_text("Fact: the sky is green.", encoding="utf-8")
+    monkeypatch.setattr(llm, "CONFIG_DIR", tmp_path)
+    a = Assistant(settings, BookingStore(settings), client=FakeClaude([]))
+    assert a.system_static.startswith("You are a test assistant.")
+    assert "note for Hany" not in a.system_static
+    assert "<knowledge_base>\nFact: the sky is green.\n</knowledge_base>" in a.system_static
+
+
+def test_shipped_prompt_has_the_rules():
+    from app.llm import build_system_prompt
+    p = build_system_prompt()
+    assert p.startswith("You are the AI assistant on ideationmax.com") and "<!--" not in p
+    assert "Never invent numbers" in p and "647-872-4666" in p

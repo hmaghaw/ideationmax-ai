@@ -61,6 +61,7 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://ideationmax.com}
     volumes:
       - assistant-data:/data   # bookings database
+      - ./assistant/config:/srv/config:ro   # prompt.md and knowledge.md: edit, then `docker compose restart assistant`
     read_only: true
     tmpfs:
       - /tmp

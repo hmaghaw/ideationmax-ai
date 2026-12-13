@@ -11,7 +11,8 @@ ideationmax/
 ├── docker/40-site-config.sh  # start-up: offer settings in .env -> /assets/config.js
 ├── nginx/default.conf        # container's nginx: caching, security headers, /api and /twilio to the assistant
 ├── assistant/                # AI assistant service: chat, voice, booking, Twilio phone line
-│   ├── app/                  # FastAPI app, Claude calls, booking store, knowledge.md
+│   ├── config/               # prompt.md (instructions) and knowledge.md (facts): edit these
+│   ├── app/                  # FastAPI app, AI provider calls, booking store
 │   └── tests/                # pytest suite
 ├── deploy/
 │   ├── ideationmax.com.conf  # host nginx server block (HTTPS proxy)
@@ -226,7 +227,7 @@ If a value is missing from `.env`, the default shown above is used. `site/assets
 
 The `assistant` service (folder `assistant/`, Python + FastAPI, using Claude, OpenAI, Gemini or DeepSeek) runs next to the website in the same `docker compose`. It shows visitors what PolyDial does for a business:
 
-- **Chat**: the "Ask our AI assistant" button on every page opens a chat that knows the company, the founder, our delivered work, the AI POC offer and how to reach us (`assistant/app/knowledge.md`, edit it and rebuild to change what it knows).
+- **Chat**: the "Ask our AI assistant" button on every page opens a chat that knows the company, the founder, our delivered work, the AI POC offer and how to reach us (see "Changing what the assistant says" below).
 - **Talk**: the "Talk" button lets visitors ask out loud and hear the answer, in 11 languages (Chrome, Edge and Safari; Firefox users can type).
 - **Book**: visitors book an intro call, a demo or a POC kickoff, either by asking the assistant or with the "Book a call" form. Free times follow the `BOOKING_*` settings, double bookings are refused, each booking gets a calendar (.ics) file, and optional e-mails go to you and to the visitor.
 - **Phone**: with Twilio set up, callers to your Twilio number talk to the same assistant, which can also book for them.
@@ -248,6 +249,15 @@ Each part switches on from `.env` (see `.env.example`):
 Bookings are stored in the `assistant-data` Docker volume. The website keeps working if the assistant is stopped: the button simply does not appear. The browser only talks to ideationmax.com (`/api/...`, `/twilio/...`), nginx rate-limits the chat to 12 messages a minute per visitor, and Twilio requests are checked with Twilio's signature. The API key never reaches the browser.
 
 To switch provider, change `LLM_PROVIDER` and its key in `.env`, then run `docker compose up -d`. Claude uses the Claude Messages API; OpenAI, Gemini and DeepSeek use each provider's OpenAI-compatible Chat Completions API. The knowledge, booking tools and phone line work the same on all four.
+
+### Changing what the assistant says
+
+Two plain text files in `assistant/config/` make up its system prompt:
+
+- `prompt.md`: who the assistant is and the rules it follows (stay on topic, never invent numbers, how to book).
+- `knowledge.md`: the facts it answers from (company, services, offer, PolyDial, our work, the founder, contact details).
+
+Edit either file on the server, then run `docker compose restart assistant`. No rebuild is needed, because compose mounts that folder into the container. Today's date, the offer from `.env` and the reply style for chat, voice or phone are added automatically on each request, so they don't belong in these files.
 
 Run the assistant's tests with:
 

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -22,27 +24,24 @@ from .booking import KINDS, Booking, BookingError, BookingStore
 from .settings import Settings
 
 log = logging.getLogger("assistant")
-KNOWLEDGE = (Path(__file__).parent / "knowledge.md").read_text(encoding="utf-8")
+# prompt.md and knowledge.md live in assistant/config/. docker compose mounts that folder,
+# so editing them only needs `docker compose restart assistant`.
+CONFIG_DIR = Path(os.environ.get("ASSISTANT_CONFIG_DIR") or Path(__file__).resolve().parents[1] / "config")
+
+
+def _read_config(name: str) -> str:
+    text = (CONFIG_DIR / name).read_text(encoding="utf-8")
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S).strip()
+
+
+def build_system_prompt() -> str:
+    return f"{_read_config('prompt.md')}\n\n<knowledge_base>\n{_read_config('knowledge.md')}\n</knowledge_base>"
+
+
+KNOWLEDGE = _read_config("knowledge.md")
 MAX_TOOL_ROUNDS = 5
 
-BASE_PROMPT = """You are the AI assistant on ideationmax.com, the website of IdeationMax, an AI product and cloud engineering company in Toronto. You are also a live demonstration of PolyDial, IdeationMax's AI agent product: you answer by text or voice, on the website or by phone, and you book appointments.
 
-Your job:
-- Answer questions about IdeationMax, its services, its founder Hany Elgaml (background, experience, achievements, education), its past work, PolyDial, and the AI proof of concept offer, using only the knowledge base below.
-- Help visitors book an intro call, a demo, or an AI proof of concept discussion with the booking tools, and give contact details when asked.
-- Encourage a booking or a call when the visitor seems interested, without being pushy.
-
-Rules:
-- Only state facts that are in the knowledge base or in the current details. If something isn't there (a price, a client name, a date, a metric), say you don't have that detail and offer a call. Never invent numbers, clients or testimonials.
-- Never name clients or employers that aren't in the knowledge base.
-- Stay on topic. For unrelated requests, say briefly that you can help with IdeationMax, PolyDial, the offer and bookings.
-- Reply in the visitor's language.
-- Booking: first call get_available_slots and offer two or three concrete times. Before calling book_appointment, collect the visitor's name and an email address (on the phone, the caller's number is enough), confirm the exact time back to them, and only book after they agree. Only use start values returned by get_available_slots. After booking, confirm the day and time in Toronto time.
-- Never ask for payment details, passwords or other sensitive data.
-
-<knowledge_base>
-{knowledge}
-</knowledge_base>"""
 
 STYLE = {
     "text": "Format: plain conversational text for a small chat window, two to five short sentences or a short list. No headings, no tables.",
@@ -98,7 +97,7 @@ class Assistant:
         self.store = store
         self.client = client or self._make_client(settings)
         self.on_booked = on_booked  # callback(Booking) for notifications
-        self.system_static = BASE_PROMPT.format(knowledge=KNOWLEDGE)
+        self.system_static = build_system_prompt()  # read at start-up
 
     @staticmethod
     def _make_client(s: Settings):

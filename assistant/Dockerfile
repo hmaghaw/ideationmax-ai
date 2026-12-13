@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && useradd --system --uid 10001 --home /srv assistant \
  && mkdir -p /data && chown assistant /data
 COPY app ./app
+COPY config ./config
 
 USER assistant
 EXPOSE 8000
