@@ -146,20 +146,62 @@
         if (busy) return;
         history.length = 0;
         try { localStorage.removeItem(STORE); sessionStorage.removeItem('imx-chat'); } catch (e) { /* private mode */ }
-        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        stopSpeech();
         fill();
         input.focus();
       };
       newChat.addEventListener('click', () => resetChat());
 
+      // Spoken answers. Phones are stricter than laptops:
+      // - iOS (and some Android browsers) only play speech that was first started from a tap. The answer
+      //   arrives after a network call, so unlockSpeech() speaks a silent line during the tap itself.
+      // - Calling speak() right after cancel() makes Safari drop the new speech, so wait a moment.
+      // - Long text is often cut off or never starts on mobile, so speak it a sentence or two at a time.
+      // - Voices load late and name languages as en_US or en-US; pick one when speaking, not before.
+      const tts = 'speechSynthesis' in window ? window.speechSynthesis : null;
+      let unlocked = false;
+      const queue = []; // keeps utterances referenced so mobile Chrome doesn't drop them mid-speech
+      const unlockSpeech = () => {
+        if (!tts || unlocked) return;
+        unlocked = true;
+        try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; tts.speak(u); } catch (e) { unlocked = false; }
+      };
+      if (tts && tts.onvoiceschanged !== undefined) tts.onvoiceschanged = () => tts.getVoices();
+      const pickVoice = () => {
+        const voices = tts.getVoices();
+        const norm = (l) => (l || '').replace('_', '-').toLowerCase();
+        const want = norm(lang);
+        return voices.find((x) => norm(x.lang) === want && x.localService)
+          || voices.find((x) => norm(x.lang) === want)
+          || voices.find((x) => norm(x.lang).startsWith(want.slice(0, 2)));
+      };
+      const chunks = (text) => {
+        const out = [];
+        let cur = '';
+        (text.replace(/\s+/g, ' ').match(/[^.!?。！？]+[.!?。！？]*\s*/g) || [text]).forEach((part) => {
+          if ((cur + part).length > 180 && cur) { out.push(cur.trim()); cur = ''; }
+          cur += part;
+        });
+        if (cur.trim()) out.push(cur.trim());
+        return out;
+      };
+      const stopSpeech = () => { queue.length = 0; if (tts) tts.cancel(); };
       const speak = (text) => {
-        if (!speakReplies || !('speechSynthesis' in window)) return;
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang;
-        const voice = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-        if (voice) u.voice = voice;
-        speechSynthesis.speak(u);
+        if (!speakReplies || !tts || !text) return;
+        const wasBusy = tts.speaking || tts.pending;
+        stopSpeech();
+        setTimeout(() => {
+          if (tts.paused) tts.resume();
+          const voice = pickVoice();
+          chunks(text).forEach((part) => {
+            const u = new SpeechSynthesisUtterance(part);
+            u.lang = voice ? voice.lang.replace('_', '-') : lang;
+            if (voice) u.voice = voice;
+            u.onend = u.onerror = () => { const i = queue.indexOf(u); if (i >= 0) queue.splice(i, 1); };
+            queue.push(u);
+            tts.speak(u);
+          });
+        }, wasBusy ? 250 : 60);
       };
 
       let busy = false;
@@ -202,7 +244,7 @@
         send.disabled = false;
         busy = false;
       };
-      form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value; input.value = ''; ask(t, 'text'); input.focus(); });
+      form.addEventListener('submit', (e) => { e.preventDefault(); if (speakReplies) unlockSpeech(); const t = input.value; input.value = ''; ask(t, 'text'); input.focus(); });
       chatBox.append(log, form);
 
       if (voiceOk) {
@@ -212,12 +254,13 @@
         const spk = el('label', { class: 'ai-speak' }, el('input', { type: 'checkbox' }), el('span', { text: 'Speak answers' }));
         const spkBox = spk.querySelector('input');
         langSel.addEventListener('change', () => { lang = langSel.value; });
-        spkBox.addEventListener('change', () => { speakReplies = spkBox.checked; if (!speakReplies) speechSynthesis.cancel(); });
+        spkBox.addEventListener('change', () => { speakReplies = spkBox.checked; if (speakReplies) unlockSpeech(); else stopSpeech(); });
         let rec = null;
         talk = () => { if (!rec) mic.click(); };
         mic.addEventListener('click', () => {
           if (rec) { rec.stop(); return; }
-          speechSynthesis.cancel();
+          stopSpeech();
+          unlockSpeech(); // this tap is the one chance on phones to allow the spoken answer later
           speakReplies = true; spkBox.checked = true;
           rec = new SR();
           rec.lang = lang; rec.interimResults = true; rec.maxAlternatives = 1;
