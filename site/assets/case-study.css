@@ -291,6 +291,9 @@
 .ai-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px; background: var(--moss); color: var(--on-dark); }
 .ai-title { font-weight: 700; color: #fff; }
 .ai-sub { font-size: .85rem; color: var(--on-dark-2); }
+.ai-head-btns { display: flex; align-items: center; gap: 6px; flex: none; }
+.ai-new { font: inherit; font-size: .82rem; font-weight: 600; color: var(--on-dark); background: none; border: 1px solid rgba(233,236,230,.35); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.ai-new:hover { border-color: var(--on-dark); }
 .ai-close { font: inherit; font-size: 1.5rem; line-height: 1; background: none; border: 0; color: var(--on-dark); cursor: pointer; padding: 0 4px; }
 .ai-tabs { display: flex; gap: 4px; padding: 8px 10px 0; background: var(--moss); }
 .ai-tab { font: inherit; font-size: .9rem; font-weight: 600; padding: 8px 12px; border: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--on-dark-2); cursor: pointer; }
@@ -301,6 +304,7 @@
 .ai-label { font-weight: 700; }
 .ai-note, .ai-status { font-size: .85rem; color: var(--ink-2); }
 .ai-wide { width: 100%; }
+.ai-chatbox { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .ai-log { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 2px; }
 .ai-msg { padding: 9px 12px; border-radius: 12px; font-size: .93rem; max-width: 88%; white-space: pre-wrap; }
 .ai-assistant { background: var(--fog); border: 1px solid var(--line); align-self: flex-start; }
@@ -335,5 +339,13 @@
   .ai-nudge .ai-chips { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .ai-mic.listening .ai-mic-icon, .ai-nudge { animation: none; } }
+/* Phones: the chat takes the whole screen, like a messaging app */
+@media (max-width: 640px) {
+  .ai-panel { inset: 0; width: auto; height: auto; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+  .ai-head { padding-top: max(14px, env(safe-area-inset-top)); }
+  .ai-view { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .ai-msg { font-size: 1rem; }
+  .ai-chat-form input { font-size: 16px; } /* keeps iOS from zooming in */
+}
 /* Hide the launcher while the panel is open on small screens, so it does not cover the panel */
 @media (max-width: 640px) { .ai-launcher.open { display: none; } }

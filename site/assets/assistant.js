@@ -47,9 +47,11 @@
       el('span', { class: 'ai-launcher-text', text: cfg.chat ? 'Ask our AI assistant' : 'Book a call' }));
     const panel = el('section', { class: 'ai-panel', id: 'ai-panel', role: 'dialog', 'aria-label': 'IdeationMax AI assistant', hidden: true });
     const close = el('button', { class: 'ai-close', type: 'button', 'aria-label': 'Close assistant' }, '×');
+    const newChat = el('button', { class: 'ai-new', type: 'button', hidden: true }, 'New chat');
     panel.append(el('header', { class: 'ai-head' },
       el('div', {}, el('p', { class: 'ai-title', text: 'IdeationMax AI assistant' }),
-        el('p', { class: 'ai-sub', text: 'A live PolyDial demo: ask by text or voice, book a call' })), close));
+        el('p', { class: 'ai-sub', text: 'A live PolyDial demo: ask by text or voice, book a call' })),
+      el('div', { class: 'ai-head-btns' }, newChat, close)));
 
     const tabs = el('div', { class: 'ai-tabs', role: 'tablist' });
     const body = el('div', { class: 'ai-body' });
@@ -69,16 +71,42 @@
     });
 
     // ---------- chat ----------
+    // The conversation is kept in localStorage, so it survives reloads, other pages of the site and new tabs,
+    // and is forgotten after a day without use or when the visitor presses "New chat".
+    const STORE = 'imx-chat-v2';
+    const KEEP_MS = 24 * 3600 * 1000;
+    const SEND_MESSAGES = 40; // the API accepts up to 40 messages per request
+    const MAX_CHARS = 2000; // and up to 2000 characters per message
     let history = [];
-    try { history = JSON.parse(sessionStorage.getItem('imx-chat') || '[]'); } catch (e) { history = []; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (saved && Date.now() - saved.at < KEEP_MS && Array.isArray(saved.messages)) history = saved.messages;
+      else if (!saved) history = JSON.parse(sessionStorage.getItem('imx-chat') || '[]'); // carry over a chat from the old version
+    } catch (e) { history = []; }
+    history = history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
+    const save = () => {
+      try { localStorage.setItem(STORE, JSON.stringify({ at: Date.now(), messages: history.slice(-60) })); } catch (e) { /* private mode */ }
+    };
+    // What the API gets: the latest messages, each cut to the API's length limit, starting with a visitor message.
+    const forApi = () => {
+      const out = history.slice(-SEND_MESSAGES).map((m) => ({
+        role: m.role, content: m.content.length > MAX_CHARS ? `${m.content.slice(0, MAX_CHARS - 1)}…` : m.content,
+      }));
+      while (out.length && out[0].role !== 'user') out.shift();
+      return out;
+    };
     let speakReplies = false;
     let ask = null; // set below when chat is on: ask(text, mode)
     let talk = null; // set below when voice is on: starts listening
+    let chatBox = null; // the conversation (log, input, voice controls); lives in the panel or in the hero
+    let resetChat = null;
     let lang = navigator.language || 'en-US';
     if (!LANGS.some(([c]) => c === lang)) lang = (LANGS.find(([c]) => c.slice(0, 2) === lang.slice(0, 2)) || LANGS[0])[0];
 
     if (cfg.chat) {
       const v = addTab('chat', voiceOk ? 'Chat or talk' : 'Chat');
+      chatBox = el('div', { class: 'ai-chatbox' });
+      v.append(chatBox);
       const log = el('div', { class: 'ai-log', 'aria-live': 'polite' });
       const input = el('input', { name: 'message', autocomplete: 'off', maxlength: '1000', placeholder: 'Ask about a demo, the offer, our work…', 'aria-label': 'Your message' });
       const send = el('button', { class: 'btn btn-primary', type: 'submit' }, 'Send');
@@ -90,17 +118,39 @@
         }
         log.append(p);
         log.scrollTop = log.scrollHeight;
+        // In the hero, keep the reply box on screen as the conversation grows.
+        const card = chatBox.closest('.hero-chat');
+        if (card) {
+          const r = card.getBoundingClientRect();
+          if (r.top < innerHeight && r.bottom > innerHeight) card.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
       };
-      add('assistant', 'Hi! I can tell you about IdeationMax, our founder, our work and the AI proof of concept offer, and book you a call or demo.' + (voiceOk ? ' Type, or press Talk and ask out loud.' : ''));
-      history.forEach((m) => add(m.role, m.content));
-      // Starter questions, so nobody faces an empty chat. They go away after the first question.
       let chips = null;
-      if (!history.length) {
-        chips = el('div', { class: 'ai-chips', role: 'group', 'aria-label': 'Suggested questions' },
-          STARTERS.map((q) => el('button', { type: 'button', text: q })));
-        chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent, 'text'); });
-        log.append(chips);
-      }
+      const fill = () => {
+        log.textContent = '';
+        add('assistant', 'Hi! I can tell you about IdeationMax, our founder, our work and the AI proof of concept offer, and book you a call or demo.' + (voiceOk ? ' Type, or press Talk and ask out loud.' : ''));
+        history.forEach((m) => add(m.role, m.content));
+        newChat.hidden = !history.length;
+        document.querySelectorAll('[data-new-chat]').forEach((b) => { b.hidden = !history.length; });
+        // Starter questions, so nobody faces an empty chat. They go away after the first question.
+        chips = null;
+        if (!history.length) {
+          chips = el('div', { class: 'ai-chips', role: 'group', 'aria-label': 'Suggested questions' },
+            STARTERS.map((q) => el('button', { type: 'button', text: q })));
+          chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent, 'text'); });
+          log.append(chips);
+        }
+      };
+      fill();
+      resetChat = () => {
+        if (busy) return;
+        history.length = 0;
+        try { localStorage.removeItem(STORE); sessionStorage.removeItem('imx-chat'); } catch (e) { /* private mode */ }
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        fill();
+        input.focus();
+      };
+      newChat.addEventListener('click', () => resetChat());
 
       const speak = (text) => {
         if (!speakReplies || !('speechSynthesis' in window)) return;
@@ -112,9 +162,11 @@
         speechSynthesis.speak(u);
       };
 
+      let busy = false;
       ask = async (raw, mode) => {
-        const text = raw.trim();
-        if (!text) return;
+        const text = raw.trim().slice(0, 1000);
+        if (!text || busy) return;
+        busy = true;
         if (chips) { chips.remove(); chips = null; }
         add('user', text);
         history.push({ role: 'user', content: text });
@@ -123,27 +175,35 @@
         log.append(typing); log.scrollTop = log.scrollHeight;
         let reply;
         let booking = null;
+        let ok = false;
         try {
           const r = await fetch('/api/chat', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages: history.slice(-20), mode }),
+            body: JSON.stringify({ messages: forApi(), mode }),
           });
           const j = await r.json().catch(() => ({}));
           if (r.status === 429) reply = 'You are sending messages a bit fast. Please wait a moment and try again.';
           else if (!r.ok) throw new Error(String(r.status));
-          else { reply = j.reply; booking = (j.bookings || [])[0] || null; }
+          else if (!j.reply) throw new Error('empty reply');
+          else { reply = j.reply; booking = (j.bookings || [])[0] || null; ok = true; }
         } catch (e) {
           reply = "Sorry, I can't answer right now. You can book a call in the Book tab or call 647-872-4666.";
         }
         typing.remove();
         add('assistant', reply, booking);
-        history.push({ role: 'assistant', content: reply });
-        try { sessionStorage.setItem('imx-chat', JSON.stringify(history.slice(-30))); } catch (e) { /* private mode */ }
+        // Only real answers join the conversation. After an error the question is dropped from it,
+        // so the next request is still a clean user/assistant sequence.
+        if (ok) history.push({ role: 'assistant', content: reply });
+        else history.pop();
+        save();
+        newChat.hidden = !history.length;
+        document.querySelectorAll('[data-new-chat]').forEach((b) => { b.hidden = !history.length; });
         speak(reply);
         send.disabled = false;
+        busy = false;
       };
       form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value; input.value = ''; ask(t, 'text'); input.focus(); });
-      v.append(log, form);
+      chatBox.append(log, form);
 
       if (voiceOk) {
         const mic = el('button', { class: 'ai-mic', type: 'button', 'aria-pressed': 'false' },
@@ -177,7 +237,7 @@
           rec.onerror = (ev) => { if (ev.error === 'not-allowed') add('assistant', 'Microphone access is blocked. Allow it in your browser, or type your question.'); };
           rec.start();
         });
-        v.append(el('div', { class: 'ai-voice' }, mic, langSel, spk));
+        chatBox.append(el('div', { class: 'ai-voice' }, mic, langSel, spk));
       }
     }
 
@@ -255,7 +315,12 @@
     show(Object.keys(views)[0]);
 
     // ---------- open / close ----------
+    let leaveHero = () => {}; // set by the hero section below
+    let nudge = null; // the one-time greeting, see below
+    function closeNudge() { if (nudge) { nudge.remove(); nudge = null; } }
     const setOpen = (open, tab) => {
+      // The panel always shows the conversation, so bring it back from the hero first.
+      if (open && chatBox && views.chat && chatBox.parentElement !== views.chat.v) { views.chat.v.append(chatBox); leaveHero(); }
       panel.hidden = !open;
       launcher.setAttribute('aria-expanded', String(open));
       launcher.classList.toggle('open', open);
@@ -279,10 +344,37 @@
     document.body.append(panel, launcher);
 
     // ---------- hero chat bar (index.html) ----------
+    // On wider screens the conversation opens in place: the hero bar grows into a chat card in the hero.
+    // On phones it opens the panel, which is full screen there (see case-study.css).
     const hero = document.querySelector('[data-hero-ask]');
+    let card = null;
     if (hero && cfg.chat) {
       const field = hero.elements.q;
-      const openAndAsk = (text) => { closeNudge(); setOpen(true, 'chat'); ask(text, 'text'); };
+      const wide = () => window.matchMedia('(min-width: 641px)').matches;
+      const heroNew = el('button', { class: 'hero-chat-btn', type: 'button', 'data-new-chat': true, hidden: !history.length }, 'New chat');
+      const popOut = el('button', { class: 'hero-chat-btn', type: 'button', title: 'Keep chatting in a corner panel while you browse' }, 'Pop out ↗');
+      const hide = el('button', { class: 'hero-chat-btn hero-chat-x', type: 'button', 'aria-label': 'Close chat (the conversation is kept)' }, '×');
+      const slot = el('div', { class: 'hero-chat-slot' });
+      card = el('section', { class: 'hero-chat', 'aria-label': 'Chat with our AI agent', hidden: true },
+        el('div', { class: 'hero-chat-head' },
+          el('p', { class: 'hero-chat-title' }, el('span', { class: 'live-dot', 'aria-hidden': 'true' }), voiceOk ? 'IdeationMax AI agent · text or voice' : 'IdeationMax AI agent'),
+          el('div', { class: 'hero-chat-btns' }, heroNew, popOut, hide)),
+        slot);
+      hero.after(card);
+      leaveHero = () => { card.hidden = true; hero.hidden = false; };
+      const enterHero = () => {
+        closeNudge();
+        if (!panel.hidden) setOpen(false);
+        slot.append(chatBox);
+        hero.hidden = true; card.hidden = false;
+        const log = chatBox.querySelector('.ai-log');
+        log.scrollTop = log.scrollHeight;
+      };
+      // Open the conversation where it fits, then ask or start listening.
+      const start = (then) => {
+        if (wide()) { enterHero(); then(); card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        else { closeNudge(); setOpen(true, 'chat'); then(); }
+      };
       hero.hidden = false;
       hero.parentElement.classList.add('has-ask');
       hero.addEventListener('submit', (e) => {
@@ -290,27 +382,30 @@
         const t = field.value.trim();
         if (!t) { field.focus(); return; }
         field.value = '';
-        openAndAsk(t);
+        start(() => { ask(t, 'text'); chatBox.querySelector('.ai-chat-form input').focus({ preventScroll: true }); });
       });
-      hero.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => openAndAsk(b.textContent)));
+      hero.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => start(() => ask(b.textContent, 'text'))));
       const heroTalk = hero.querySelector('[data-hero-talk]');
       if (heroTalk && talk) {
         heroTalk.hidden = false;
-        heroTalk.addEventListener('click', () => { closeNudge(); setOpen(true, 'chat'); talk(); });
+        heroTalk.addEventListener('click', () => start(() => talk()));
       }
+      heroNew.addEventListener('click', () => resetChat());
+      popOut.addEventListener('click', () => setOpen(true, 'chat'));
+      hide.addEventListener('click', () => { views.chat.v.append(chatBox); leaveHero(); field.focus(); });
+      // A visitor coming back to an ongoing conversation sees it where they left it.
+      if (history.length && wide()) enterHero();
     }
 
     // ---------- one-time greeting ----------
     // Shown once per visit, after 8 seconds and once the hero chat bar (if any) is off screen,
     // unless the visitor has already opened or used the assistant.
-    function closeNudge() { if (nudge) { nudge.remove(); nudge = null; } }
-    let nudge = null;
     const seen = () => { try { return !!sessionStorage.getItem('imx-nudge'); } catch (e) { return true; } };
     if (cfg.chat && !history.length && !seen()) {
       let timeUp = false;
       let heroVisible = !!(hero && !hero.hidden);
       const maybeShow = () => {
-        if (!timeUp || heroVisible || !panel.hidden || history.length || seen()) return;
+        if (!timeUp || heroVisible || !panel.hidden || (card && !card.hidden) || history.length || seen()) return;
         try { sessionStorage.setItem('imx-nudge', '1'); } catch (e) { return; }
         nudge = el('aside', { class: 'ai-nudge', 'aria-label': 'Message from our AI assistant' });
         const x = el('button', { class: 'ai-nudge-x', type: 'button', 'aria-label': 'Dismiss' }, '×');

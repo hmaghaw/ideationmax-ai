@@ -185,6 +185,30 @@ cite { font-style: italic; }
   color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); border-radius: 999px;
 }
 .hero-ask-chips button:hover, .ai-chips button:hover { color: var(--ink); border-color: var(--ink); }
+/* The conversation, opened in place in the hero (wider screens) */
+.hero-chat {
+  margin-top: 30px; max-width: 640px; padding: 14px 16px 16px;
+  background: color-mix(in srgb, var(--paper) 70%, transparent); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 24px 50px -30px rgba(23,36,32,.45);
+}
+.hero-chat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.hero-chat-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: .95rem; }
+.hero-chat-btns { display: flex; align-items: center; gap: 4px; flex: none; }
+.hero-chat-btn {
+  font: inherit; font-size: .88rem; font-weight: 600; color: var(--ink-2); background: none; border: 0;
+  min-height: 36px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+}
+.hero-chat-btn:hover { color: var(--ink); background: rgba(23,36,32,.06); }
+.hero-chat-x { font-size: 1.35rem; width: 36px; padding: 0; }
+.hero-chat .ai-chatbox { flex: none; }
+.hero-chat .ai-log { min-height: 0; max-height: min(380px, 48vh); padding: 4px 2px; gap: 10px; }
+.hero-chat .ai-msg { font-size: 1rem; padding: 11px 15px; border-radius: 16px; }
+.hero-chat .ai-assistant { background: var(--paper); border-bottom-left-radius: 4px; }
+.hero-chat .ai-user { border-bottom-right-radius: 4px; }
+.hero-chat .ai-chat-form { align-items: center; padding: 6px 6px 6px 18px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; }
+.hero-chat .ai-chat-form:focus-within { outline: 3px solid var(--brass); outline-offset: 3px; }
+.hero-chat .ai-chat-form input { border: 0; padding: 10px 0; font-size: 1.02rem; outline: none; background: none; }
+.hero-chat .ai-chat-form .btn { min-height: 46px; border-radius: 999px; padding: 0 20px; }
 /* With the chat bar showing, Work with us and Call become quieter text links under it */
 .has-ask .hero-actions { margin-top: 22px; gap: 8px 26px; }
 .has-ask .hero-actions .btn {
