@@ -37,7 +37,7 @@ class FakeClaude:
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     for k in list(os.environ):
-        if k.startswith(("BOOKING_", "TWILIO_", "SMTP_", "ANTHROPIC_", "ASSISTANT_", "OFFER_", "ADMIN_", "LLM_", "OPENAI_", "GEMINI_", "DEEPSEEK_")):
+        if k.startswith(("BOOKING_", "TWILIO_", "SMTP_", "ANTHROPIC_", "ASSISTANT_", "OFFER_", "ADMIN_", "LLM_", "OPENAI_", "GEMINI_", "DEEPSEEK_", "GOOGLE_")):
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("BOOKING_DB", str(tmp_path / "b.db"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")

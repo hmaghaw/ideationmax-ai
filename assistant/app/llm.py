@@ -8,6 +8,7 @@ All of them run the same short manual tool loop (we host it, so voice and phone 
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -177,7 +178,7 @@ class Assistant:
                 results = []
                 for block in response.content:
                     if block.type == "tool_use":
-                        content, is_error = self._run_tool(block.name, dict(block.input or {}), channel, caller_phone, booked)
+                        content, is_error = await asyncio.to_thread(self._run_tool, block.name, dict(block.input or {}), channel, caller_phone, booked)
                         results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
                 messages.append({"role": "user", "content": results})
                 continue
@@ -229,7 +230,7 @@ class Assistant:
                         args = json.loads(c.function.arguments or "{}")
                         if not isinstance(args, dict):
                             raise ValueError
-                        content, _err = self._run_tool(c.function.name, args, channel, caller_phone, booked)
+                        content, _err = await asyncio.to_thread(self._run_tool, c.function.name, args, channel, caller_phone, booked)
                     except ValueError:
                         content = json.dumps({"error": "The tool arguments were not valid JSON. Please try again."})
                     messages.append({"role": "tool", "tool_call_id": c.id, "content": content})

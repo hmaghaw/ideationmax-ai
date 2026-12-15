@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hmac
 import logging
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import anthropic
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from . import phone
 from .booking import BookingError, BookingStore
+from .gcal import CalendarError, GoogleCalendar
 from .llm import Assistant
 from .notify import notify_booking
 from .settings import Settings, load
@@ -51,9 +52,10 @@ class BookRequest(BaseModel):
     consent: bool = False
 
 
-def create_app(settings: Settings | None = None, client=None) -> FastAPI:
+def create_app(settings: Settings | None = None, client=None, calendar: GoogleCalendar | None = None) -> FastAPI:
     s = settings or load()
-    store = BookingStore(s)
+    calendar = calendar or GoogleCalendar(s)
+    store = BookingStore(s, calendar=calendar)
     assistant = Assistant(s, store, client=client, on_booked=lambda b: notify_booking(s, store, b))
     app = FastAPI(title="IdeationMax assistant", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.store, app.state.assistant = s, store, assistant
@@ -123,11 +125,31 @@ def create_app(settings: Settings | None = None, client=None) -> FastAPI:
             raise HTTPException(404, "Not found")
         return Response(store.ics(b), media_type="text/calendar", headers={"Content-Disposition": 'attachment; filename="ideationmax-booking.ics"'})
 
-    @app.get("/api/admin/bookings")
-    def admin_bookings(authorization: str = Header(default="")):
+    def _admin(authorization: str) -> None:
         token = authorization.removeprefix("Bearer ").strip()
         if not s.admin_token or not hmac.compare_digest(token, s.admin_token):
             raise HTTPException(401, "Unauthorized")
+
+    @app.get("/api/admin/calendar")
+    def admin_calendar(authorization: str = Header(default="")):
+        """Check the Google Calendar link: is it on, and can Google be read right now?"""
+        _admin(authorization)
+        info = {"enabled": calendar.enabled, "calendar": s.google_calendar_id, "alsoChecks": s.google_busy_calendars,
+                "serviceAccount": calendar.service_account_email if calendar.enabled else ""}
+        if not calendar.enabled:
+            info["status"] = "off: set GOOGLE_CALENDAR_ID and the service account key"
+            return info
+        now = datetime.now(timezone.utc)
+        try:
+            busy = calendar.busy(now, now + timedelta(days=7), fresh=True)
+            info["status"] = f"ok: {len(busy)} busy periods in the next 7 days"
+        except CalendarError as e:
+            info["status"] = f"error: {e}"
+        return info
+
+    @app.get("/api/admin/bookings")
+    def admin_bookings(authorization: str = Header(default="")):
+        _admin(authorization)
         return {"bookings": [
             {**b.to_public(store.tz), "email": b.email, "phone": b.phone, "notes": b.notes, "channel": b.channel}
             for b in store.upcoming()

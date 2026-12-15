@@ -1,6 +1,7 @@
 """Appointment slots and bookings, stored in SQLite."""
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 import sqlite3
@@ -9,7 +10,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from .gcal import CalendarError, GoogleCalendar
 from .settings import Settings
+
+log = logging.getLogger("assistant.booking")
 
 KINDS = {"intro_call": "Intro call", "demo": "PolyDial / AI demo", "poc": "AI proof of concept discussion"}
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[A-Za-z]{2,}$")
@@ -46,8 +50,9 @@ class Booking:
 
 
 class BookingStore:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, calendar: GoogleCalendar | None = None):
         self.s = settings
+        self.calendar = calendar if calendar and calendar.enabled else None
         self.tz = ZoneInfo(settings.timezone)
         self._lock = threading.Lock()
         self.db = sqlite3.connect(settings.db_path, check_same_thread=False)
@@ -57,14 +62,28 @@ class BookingStore:
                 name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, notes TEXT NOT NULL,
                 channel TEXT NOT NULL, created_utc TEXT NOT NULL, cancelled INTEGER NOT NULL DEFAULT 0)"""
         )
+        try:
+            self.db.execute("ALTER TABLE bookings ADD COLUMN gcal_event_id TEXT NOT NULL DEFAULT ''")
+        except sqlite3.OperationalError:
+            pass  # column already there
         self.db.commit()
 
     # ----- slots -----
+    def _busy(self, start: datetime, end: datetime, fresh: bool = False) -> list[tuple[datetime, datetime]]:
+        """Busy times from Google Calendar. If Google can't be reached, log it and use our own list only."""
+        if not self.calendar:
+            return []
+        try:
+            return self.calendar.busy(start, end, fresh=fresh)
+        except CalendarError as e:
+            log.warning("Google Calendar check skipped: %s", e)
+            return []
+
     def _taken(self) -> set[str]:
         rows = self.db.execute("SELECT start_utc FROM bookings WHERE cancelled = 0").fetchall()
         return {r[0] for r in rows}
 
-    def available_slots(self, now: datetime | None = None, from_date: date | None = None, days: int | None = None, limit: int = 200) -> list[datetime]:
+    def available_slots(self, now: datetime | None = None, from_date: date | None = None, days: int | None = None, limit: int = 200, fresh: bool = False) -> list[datetime]:
         now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         earliest = now + timedelta(hours=self.s.min_notice_hours)
         today_local = now.astimezone(self.tz).date()
@@ -73,6 +92,11 @@ class BookingStore:
         end_day = min(start_day + timedelta(days=(days or self.s.horizon_days) - 1), last_day)
         taken = self._taken()
         step = timedelta(minutes=self.s.slot_minutes)
+        busy = self._busy(
+            datetime.combine(start_day, self.s.booking_start, self.tz),
+            datetime.combine(end_day, self.s.booking_end, self.tz),
+            fresh=fresh,
+        ) if start_day <= end_day else []
         out: list[datetime] = []
         d = start_day
         while d <= end_day and len(out) < limit:
@@ -81,7 +105,7 @@ class BookingStore:
                 close = datetime.combine(d, self.s.booking_end, self.tz)
                 while t + step <= close:
                     utc = t.astimezone(timezone.utc)
-                    if utc >= earliest and utc.isoformat() not in taken:
+                    if utc >= earliest and utc.isoformat() not in taken and not any(b0 < utc + step and utc < b1 for b0, b1 in busy):
                         out.append(utc)
                     t = (t.astimezone(timezone.utc) + step).astimezone(self.tz)
             d += timedelta(days=1)
@@ -111,7 +135,9 @@ class BookingStore:
             when = when.replace(tzinfo=self.tz)
         when = when.astimezone(timezone.utc)
         with self._lock:
-            valid = {s.isoformat() for s in self.available_slots(now=now)}
+            # Check that day again, straight from Google, so a meeting added a minute ago still counts.
+            day = when.astimezone(self.tz).date()
+            valid = {s.isoformat() for s in self.available_slots(now=now, from_date=day, days=1, fresh=True)}
             if when.isoformat() not in valid:
                 raise BookingError("That time is no longer available. Please pick another available time.")
             b = Booking(
@@ -127,7 +153,31 @@ class BookingStore:
                 self.db.commit()
             except sqlite3.IntegrityError as e:
                 raise BookingError("That time was just taken. Please pick another available time.") from e
+        self._add_to_calendar(b)
         return b
+
+    def _add_to_calendar(self, b: Booking) -> None:
+        if not self.calendar:
+            return
+        lines = [
+            f"{KINDS.get(b.kind, b.kind)} booked on ideationmax.com ({b.channel}).",
+            f"Name: {b.name}",
+            f"Email: {b.email or '-'}",
+            f"Phone: {b.phone or '-'}",
+        ]
+        if b.notes:
+            lines.append(f"Notes: {b.notes}")
+        lines.append(f"Booking id: {b.id}")
+        try:
+            event_id = self.calendar.create_event(
+                summary=f"IdeationMax: {KINDS.get(b.kind, b.kind)} with {b.name}",
+                description="\n".join(lines), start=b.start, end=b.end,
+                location=self.s.meeting_link, booking_id=b.id,
+            )
+            self.db.execute("UPDATE bookings SET gcal_event_id = ? WHERE id = ?", (event_id, b.id))
+            self.db.commit()
+        except CalendarError as e:
+            log.error("Booking %s saved, but adding it to Google Calendar failed: %s", b.id, e)
 
     def get(self, booking_id: str) -> Booking | None:
         r = self.db.execute(

@@ -83,6 +83,14 @@ class Settings:
     db_path: str = field(default_factory=lambda: _env("BOOKING_DB", "/data/bookings.db"))
     admin_token: str = field(default_factory=lambda: _env("ADMIN_TOKEN"))
 
+    # Google Calendar (optional): busy times block slots, bookings become events
+    google_calendar_id: str = field(default_factory=lambda: _env("GOOGLE_CALENDAR_ID"))
+    google_busy_calendars: list[str] = field(default_factory=lambda: [
+        x.strip() for x in _env("GOOGLE_BUSY_CALENDARS").split(",") if x.strip()
+    ])
+    google_service_account_file: str = field(default_factory=lambda: _env("GOOGLE_SERVICE_ACCOUNT_FILE", "/srv/secrets/google-service-account.json"))
+    google_service_account_json: str = field(default_factory=lambda: _env("GOOGLE_SERVICE_ACCOUNT_JSON"))
+
     # E-mail notifications (optional)
     smtp_host: str = field(default_factory=lambda: _env("SMTP_HOST"))
     smtp_port: int = field(default_factory=lambda: _int("SMTP_PORT", 587, 1, 65535))

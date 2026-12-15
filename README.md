@@ -12,6 +12,7 @@ ideationmax/
 ├── nginx/default.conf        # container's nginx: caching, security headers, /api and /twilio to the assistant
 ├── assistant/                # AI assistant service: chat, voice, booking, Twilio phone line
 │   ├── config/               # prompt.md (instructions) and knowledge.md (facts): edit these
+│   ├── secrets/              # google-service-account.json goes here (not committed)
 │   ├── app/                  # FastAPI app, AI provider calls, booking store
 │   └── tests/                # pytest suite
 ├── deploy/
@@ -242,6 +243,7 @@ Each part switches on from `.env` (see `.env.example`):
 | `ASSISTANT_EFFORT` | Claude only: effort (default `low`, for quick replies) |
 | `LLM_BASE_URL` | Optional, `openai` provider only: another OpenAI-compatible endpoint, such as Azure OpenAI or OpenRouter |
 | `BOOKING_*` | Booking hours, days, slot length, notice and how far ahead |
+| `GOOGLE_CALENDAR_ID`, `GOOGLE_BUSY_CALENDARS` | Google Calendar link: busy times aren't offered and each booking is added as an event (setup below) |
 | `ADMIN_TOKEN` | Listing bookings: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://ideationmax.com/api/admin/bookings` |
 | `SMTP_*`, `NOTIFY_EMAIL` | Booking confirmation e-mails (optional) |
 | `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `PUBLIC_BASE_URL` | Phone line. In Twilio, set the number's "A call comes in" webhook to `https://ideationmax.com/twilio/voice` (HTTP POST) |
@@ -249,6 +251,18 @@ Each part switches on from `.env` (see `.env.example`):
 Bookings are stored in the `assistant-data` Docker volume. The website keeps working if the assistant is stopped: the button simply does not appear. The browser only talks to ideationmax.com (`/api/...`, `/twilio/...`), nginx rate-limits the chat to 12 messages a minute per visitor, and Twilio requests are checked with Twilio's signature. The API key never reaches the browser.
 
 To switch provider, change `LLM_PROVIDER` and its key in `.env`, then run `docker compose up -d`. Claude uses the Claude Messages API; OpenAI, Gemini and DeepSeek use each provider's OpenAI-compatible Chat Completions API. The knowledge, booking tools and phone line work the same on all four.
+
+### Google Calendar
+
+With the link on, the assistant only offers times when you're free in Google Calendar, checks again at the moment of booking, and adds every booking to your calendar with the visitor's name, email, phone and notes.
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. Under IAM & Admin > Service accounts, create a service account, then Keys > Add key > JSON. Save the file on the server as `assistant/secrets/google-service-account.json`. That folder is never committed.
+3. In Google Calendar, open your calendar's Settings and sharing > Share with specific people, and add the service account's email (it ends in `.iam.gserviceaccount.com`) with "Make changes to events".
+4. Set `GOOGLE_CALENDAR_ID` in `.env` (for your main calendar it's your Google account's email address) and run `docker compose up -d`.
+5. Check it: `curl -H "Authorization: Bearer $ADMIN_TOKEN" https://ideationmax.com/api/admin/calendar` should say `ok`.
+
+To also block times from other calendars, list them in `GOOGLE_BUSY_CALENDARS` and share each with the service account ("See only free/busy" is enough). If Google can't be reached, bookings keep working on the assistant's own list and the error shows in `docker compose logs assistant`.
 
 ### Changing what the assistant says
 
