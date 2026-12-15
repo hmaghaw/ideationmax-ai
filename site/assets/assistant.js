@@ -18,6 +18,17 @@
     ['en-US', 'English'], ['fr-FR', 'Français'], ['es-ES', 'Español'], ['ar-EG', 'العربية'], ['pt-BR', 'Português'],
     ['de-DE', 'Deutsch'], ['it-IT', 'Italiano'], ['hi-IN', 'हिन्दी'], ['zh-CN', '中文'], ['ur-PK', 'اردو'], ['tl-PH', 'Tagalog'],
   ];
+  const svg = (d) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    n.setAttribute('width', '22'); n.setAttribute('height', '22'); n.setAttribute('viewBox', '0 0 24 24');
+    n.setAttribute('fill', 'none'); n.setAttribute('stroke', 'currentColor'); n.setAttribute('stroke-width', '2.2');
+    n.setAttribute('stroke-linecap', 'round'); n.setAttribute('aria-hidden', 'true');
+    n.innerHTML = d;
+    return n;
+  };
+  const MIC = '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+  const CHAT = '<path d="M4 5h16v11H9l-5 4z" stroke-linejoin="round"/>';
+  const STARTERS = ['What could AI do for my business?', 'Can I hear a voice agent demo?', 'Book a call with Hany'];
   const KINDS = [['intro_call', 'Intro call'], ['demo', 'PolyDial / AI demo'], ['poc', 'AI proof of concept discussion']];
 
   const start = async () => {
@@ -32,7 +43,8 @@
 
     // ---------- shell ----------
     const launcher = el('button', { class: 'ai-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'ai-panel' },
-      el('span', { class: 'ai-launcher-dot', 'aria-hidden': 'true' }), el('span', { text: cfg.chat ? 'Ask our AI assistant' : 'Book a call' }));
+      svg(cfg.chat && voiceOk ? MIC : CHAT), el('span', { class: 'ai-launcher-dot', 'aria-hidden': 'true' }),
+      el('span', { class: 'ai-launcher-text', text: cfg.chat ? 'Ask our AI assistant' : 'Book a call' }));
     const panel = el('section', { class: 'ai-panel', id: 'ai-panel', role: 'dialog', 'aria-label': 'IdeationMax AI assistant', hidden: true });
     const close = el('button', { class: 'ai-close', type: 'button', 'aria-label': 'Close assistant' }, '×');
     panel.append(el('header', { class: 'ai-head' },
@@ -60,6 +72,8 @@
     let history = [];
     try { history = JSON.parse(sessionStorage.getItem('imx-chat') || '[]'); } catch (e) { history = []; }
     let speakReplies = false;
+    let ask = null; // set below when chat is on: ask(text, mode)
+    let talk = null; // set below when voice is on: starts listening
     let lang = navigator.language || 'en-US';
     if (!LANGS.some(([c]) => c === lang)) lang = (LANGS.find(([c]) => c.slice(0, 2) === lang.slice(0, 2)) || LANGS[0])[0];
 
@@ -79,6 +93,14 @@
       };
       add('assistant', 'Hi! I can tell you about IdeationMax, our founder, our work and the AI proof of concept offer, and book you a call or demo.' + (voiceOk ? ' Type, or press Talk and ask out loud.' : ''));
       history.forEach((m) => add(m.role, m.content));
+      // Starter questions, so nobody faces an empty chat. They go away after the first question.
+      let chips = null;
+      if (!history.length) {
+        chips = el('div', { class: 'ai-chips', role: 'group', 'aria-label': 'Suggested questions' },
+          STARTERS.map((q) => el('button', { type: 'button', text: q })));
+        chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent, 'text'); });
+        log.append(chips);
+      }
 
       const speak = (text) => {
         if (!speakReplies || !('speechSynthesis' in window)) return;
@@ -90,9 +112,10 @@
         speechSynthesis.speak(u);
       };
 
-      const ask = async (raw, mode) => {
+      ask = async (raw, mode) => {
         const text = raw.trim();
         if (!text) return;
+        if (chips) { chips.remove(); chips = null; }
         add('user', text);
         history.push({ role: 'user', content: text });
         send.disabled = true;
@@ -131,6 +154,7 @@
         langSel.addEventListener('change', () => { lang = langSel.value; });
         spkBox.addEventListener('change', () => { speakReplies = spkBox.checked; if (!speakReplies) speechSynthesis.cancel(); });
         let rec = null;
+        talk = () => { if (!rec) mic.click(); };
         mic.addEventListener('click', () => {
           if (rec) { rec.stop(); return; }
           speechSynthesis.cancel();
@@ -241,14 +265,78 @@
         (field || close).focus();
       }
     };
-    launcher.addEventListener('click', () => setOpen(panel.hidden));
+    launcher.addEventListener('click', () => { closeNudge(); setOpen(panel.hidden); });
     close.addEventListener('click', () => { setOpen(false); launcher.focus(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { setOpen(false); launcher.focus(); } });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (nudge) closeNudge();
+      else if (!panel.hidden) { setOpen(false); launcher.focus(); }
+    });
     document.querySelectorAll('[data-open-assistant]').forEach((b) => {
       b.hidden = false;
       b.addEventListener('click', (e) => { e.preventDefault(); setOpen(true, b.dataset.openAssistant || null); });
     });
     document.body.append(panel, launcher);
+
+    // ---------- hero chat bar (index.html) ----------
+    const hero = document.querySelector('[data-hero-ask]');
+    if (hero && cfg.chat) {
+      const field = hero.elements.q;
+      const openAndAsk = (text) => { closeNudge(); setOpen(true, 'chat'); ask(text, 'text'); };
+      hero.hidden = false;
+      hero.parentElement.classList.add('has-ask');
+      hero.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const t = field.value.trim();
+        if (!t) { field.focus(); return; }
+        field.value = '';
+        openAndAsk(t);
+      });
+      hero.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => openAndAsk(b.textContent)));
+      const heroTalk = hero.querySelector('[data-hero-talk]');
+      if (heroTalk && talk) {
+        heroTalk.hidden = false;
+        heroTalk.addEventListener('click', () => { closeNudge(); setOpen(true, 'chat'); talk(); });
+      }
+    }
+
+    // ---------- one-time greeting ----------
+    // Shown once per visit, after 8 seconds and once the hero chat bar (if any) is off screen,
+    // unless the visitor has already opened or used the assistant.
+    function closeNudge() { if (nudge) { nudge.remove(); nudge = null; } }
+    let nudge = null;
+    const seen = () => { try { return !!sessionStorage.getItem('imx-nudge'); } catch (e) { return true; } };
+    if (cfg.chat && !history.length && !seen()) {
+      let timeUp = false;
+      let heroVisible = !!(hero && !hero.hidden);
+      const maybeShow = () => {
+        if (!timeUp || heroVisible || !panel.hidden || history.length || seen()) return;
+        try { sessionStorage.setItem('imx-nudge', '1'); } catch (e) { return; }
+        nudge = el('aside', { class: 'ai-nudge', 'aria-label': 'Message from our AI assistant' });
+        const x = el('button', { class: 'ai-nudge-x', type: 'button', 'aria-label': 'Dismiss' }, '×');
+        const typeBtn = el('button', { class: 'ai-nudge-type', type: 'button', text: 'Type a question' });
+        const row = el('div', { class: 'ai-nudge-row' });
+        if (talk) row.append(el('button', { class: 'ai-nudge-talk', type: 'button', text: 'Talk to me' }));
+        row.append(typeBtn);
+        const nChips = el('div', { class: 'ai-chips', role: 'group', 'aria-label': 'Suggested questions' },
+          STARTERS.slice(1).map((q) => el('button', { type: 'button', text: q })));
+        nudge.append(x,
+          el('div', { class: 'ai-nudge-who' }, el('span', { class: 'ai-nudge-av' }, svg(talk ? MIC : CHAT)),
+            el('div', {}, 'IdeationMax AI agent', el('small', { text: talk ? 'Online · ask by text or voice' : 'Online' }))),
+          el('p', { text: "Hi! I'm the same kind of AI agent we build for clients. Ask me about our work, the proof of concept offer, or book a call." }),
+          row, nChips);
+        x.addEventListener('click', () => { closeNudge(); launcher.focus(); });
+        typeBtn.addEventListener('click', () => { closeNudge(); setOpen(true, 'chat'); });
+        row.querySelector('.ai-nudge-talk')?.addEventListener('click', () => { closeNudge(); setOpen(true, 'chat'); talk(); });
+        nChips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { closeNudge(); setOpen(true, 'chat'); ask(b.textContent, 'text'); } });
+        document.body.append(nudge);
+      };
+      setTimeout(() => { timeUp = true; maybeShow(); }, 8000);
+      if (heroVisible && 'IntersectionObserver' in window) {
+        const heroObs = new IntersectionObserver(([en]) => { heroVisible = en.isIntersecting; maybeShow(); });
+        heroObs.observe(hero);
+      } else heroVisible = false;
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
