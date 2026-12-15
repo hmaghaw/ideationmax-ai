@@ -3,6 +3,7 @@
 Behind the site's nginx:
   GET  /api/config           which features are on (the widget reads this)
   POST /api/chat             text and voice chat with the assistant
+  POST /api/tts              an answer as spoken MP3 audio (when OPENAI_API_KEY is set)
   GET  /api/slots            open appointment times
   POST /api/book             book from the form
   GET  /api/bookings/{id}.ics calendar file for a booking
@@ -27,6 +28,7 @@ from .gcal import CalendarError, GoogleCalendar
 from .llm import Assistant
 from .notify import notify_booking
 from .settings import Settings, load
+from .tts import Speech
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("assistant")
@@ -42,6 +44,10 @@ class ChatRequest(BaseModel):
     mode: str = Field(default="text", pattern="^(text|voice)$")
 
 
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
 class BookRequest(BaseModel):
     kind: str = "intro_call"
     start: str
@@ -52,7 +58,7 @@ class BookRequest(BaseModel):
     consent: bool = False
 
 
-def create_app(settings: Settings | None = None, client=None, calendar: GoogleCalendar | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, client=None, calendar: GoogleCalendar | None = None, tts_client=None) -> FastAPI:
     s = settings or load()
     calendar = calendar or GoogleCalendar(s)
     store = BookingStore(s, calendar=calendar)
@@ -71,6 +77,7 @@ def create_app(settings: Settings | None = None, client=None, calendar: GoogleCa
             "voice": s.chat_enabled,
             "booking": True,
             "phone": s.twilio_phone_number if s.phone_enabled else "",
+            "tts": s.tts_enabled,
             "timezone": s.timezone,
             "slotMinutes": s.slot_minutes,
         }
@@ -94,6 +101,19 @@ def create_app(settings: Settings | None = None, client=None, calendar: GoogleCa
             log.error("Claude API error %s: %s", e.status_code, e.message)
             raise HTTPException(503, "The assistant had a problem. Please try again.")
         return {"reply": result.reply, "bookings": result.bookings}
+
+    speech = Speech(s, client=tts_client)
+
+    @app.post("/api/tts")
+    async def tts(req: SpeakRequest):
+        if not s.tts_enabled:
+            raise HTTPException(503, "Spoken answers aren't configured.")
+        try:
+            audio = await speech.mp3(req.text)
+        except Exception as e:  # any provider problem: the page falls back to the browser's speech
+            log.error("Text to speech failed: %s", e)
+            raise HTTPException(503, "Spoken answers aren't available right now.")
+        return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/slots")
     def slots(from_date: str | None = None, days: int = 14):

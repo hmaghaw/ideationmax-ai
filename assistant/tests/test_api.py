@@ -14,7 +14,7 @@ def client_for(settings, script=()):
 def test_config_reports_features(settings):
     assert client_for(settings).get("/api/config").json()["chat"] is True
     settings.anthropic_api_key = ""
-    assert client_for(settings).get("/api/config").json() == {"chat": False, "voice": False, "booking": True, "phone": "", "timezone": "America/Toronto", "slotMinutes": 30}
+    assert client_for(settings).get("/api/config").json() == {"chat": False, "voice": False, "booking": True, "phone": "", "tts": False, "timezone": "America/Toronto", "slotMinutes": 30}
 
 
 def test_chat_endpoint(settings):
@@ -69,3 +69,39 @@ def test_twilio_rejects_unsigned_and_answers_signed(settings):
 
 def test_twilio_off_when_not_configured(settings):
     assert client_for(settings).post("/twilio/voice", data={"CallSid": "CA1"}).status_code == 403
+
+
+class FakeSpeech:
+    def __init__(self):
+        self.calls = []
+        from types import SimpleNamespace
+        self.audio = SimpleNamespace(speech=SimpleNamespace(create=self._create))
+
+    async def _create(self, **kw):
+        self.calls.append(kw)
+        from types import SimpleNamespace
+        return SimpleNamespace(content=b"ID3fake-mp3")
+
+
+def test_tts_off_without_openai_key(settings):
+    c = client_for(settings)
+    assert c.get("/api/config").json()["tts"] is False
+    assert c.post("/api/tts", json={"text": "Hello"}).status_code == 503
+
+
+def test_tts_returns_mp3_and_caches(settings):
+    settings.openai_api_key = "sk-test"
+    fake = FakeSpeech()
+    c = TestClient(create_app(settings, client=FakeClaude([]), tts_client=fake))
+    assert c.get("/api/config").json()["tts"] is True
+    for _ in range(2):
+        r = c.post("/api/tts", json={"text": "Hello   there"})
+        assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg" and r.content == b"ID3fake-mp3"
+    assert len(fake.calls) == 1
+    assert fake.calls[0]["input"] == "Hello there" and fake.calls[0]["model"] == "gpt-4o-mini-tts" and "instructions" in fake.calls[0]
+
+
+def test_tts_can_be_turned_off(settings):
+    settings.openai_api_key = "sk-test"
+    settings.tts_setting = "off"
+    assert client_for(settings).get("/api/config").json()["tts"] is False

@@ -64,6 +64,11 @@ class Settings:
     model_setting: str = field(default_factory=lambda: _env("ASSISTANT_MODEL"))
     effort: str = field(default_factory=lambda: _env("ASSISTANT_EFFORT", "low"))
     max_turns_per_conversation: int = field(default_factory=lambda: _int("ASSISTANT_MAX_TURNS", 30, 1, 200))
+    # Spoken answers on the website, made on the server with OpenAI text to speech (needs OPENAI_API_KEY).
+    # TTS=off turns it off; the site then uses the browser's own speech.
+    tts_setting: str = field(default_factory=lambda: _env("TTS", "on").lower())
+    tts_model: str = field(default_factory=lambda: _env("TTS_MODEL", "gpt-4o-mini-tts"))
+    tts_voice: str = field(default_factory=lambda: _env("TTS_VOICE", "coral"))
 
     # Offer (same values as the site's countdown)
     offer_discount: int = field(default_factory=lambda: _int("OFFER_DISCOUNT", 50, 0, 99))
@@ -134,6 +139,10 @@ class Settings:
     @property
     def chat_enabled(self) -> bool:
         return bool(self.api_key)
+
+    @property
+    def tts_enabled(self) -> bool:
+        return bool(self.openai_api_key and self.chat_enabled and self.tts_setting not in ("off", "0", "false", "no"))
 
     @property
     def phone_enabled(self) -> bool:

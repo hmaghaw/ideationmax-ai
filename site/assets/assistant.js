@@ -39,7 +39,7 @@
       cfg = await r.json();
     } catch (e) { return; }
     if (!cfg.chat && !cfg.booking && !cfg.phone) return;
-    const voiceOk = cfg.voice && !!SR && 'speechSynthesis' in window;
+    const voiceOk = cfg.voice && !!SR && (cfg.tts || 'speechSynthesis' in window);
 
     // ---------- shell ----------
     const launcher = el('button', { class: 'ai-launcher', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'ai-panel' },
@@ -161,10 +161,26 @@
       const tts = 'speechSynthesis' in window ? window.speechSynthesis : null;
       let unlocked = false;
       const queue = []; // keeps utterances referenced so mobile Chrome doesn't drop them mid-speech
+      // Server voice (when the site has OPENAI_API_KEY): MP3s played through one audio element.
+      // Phones only let an element play sound later if it first played during a tap, so unlockSpeech()
+      // plays a tiny silent clip on it then.
+      const player = new Audio();
+      player.setAttribute('playsinline', '');
+      const SILENT = (() => { // 0.1 s of silence as a WAV data URI
+        const n = 800; const b = new Uint8Array(44 + n); const v = new DataView(b.buffer);
+        const str = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+        str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+        str(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+        return `data:audio/wav;base64,${btoa(String.fromCharCode(...b))}`;
+      })();
+      let speakToken = 0; // a newer answer or a stop cancels an answer still being fetched
+      let lastUrl = null;
       const unlockSpeech = () => {
-        if (!tts || unlocked) return;
+        if (unlocked) return;
         unlocked = true;
-        try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; tts.speak(u); } catch (e) { unlocked = false; }
+        if (cfg.tts) { player.src = SILENT; player.play().catch(() => { unlocked = false; }); }
+        if (tts) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; tts.speak(u); } catch (e) { /* not supported */ } }
       };
       if (tts && tts.onvoiceschanged !== undefined) tts.onvoiceschanged = () => tts.getVoices();
       const pickVoice = () => {
@@ -185,9 +201,14 @@
         if (cur.trim()) out.push(cur.trim());
         return out;
       };
-      const stopSpeech = () => { queue.length = 0; if (tts) tts.cancel(); };
-      const speak = (text) => {
-        if (!speakReplies || !tts || !text) return;
+      const stopSpeech = () => {
+        speakToken += 1;
+        player.pause();
+        queue.length = 0;
+        if (tts) tts.cancel();
+      };
+      const browserSpeak = (text) => {
+        if (!tts) return;
         const wasBusy = tts.speaking || tts.pending;
         stopSpeech();
         setTimeout(() => {
@@ -202,6 +223,24 @@
             tts.speak(u);
           });
         }, wasBusy ? 250 : 60);
+      };
+      const speak = async (text) => {
+        if (!speakReplies || !text) return;
+        if (!cfg.tts) { browserSpeak(text); return; }
+        stopSpeech();
+        const token = speakToken;
+        try {
+          const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(0, 1500) }) });
+          if (!r.ok) throw new Error(String(r.status));
+          const blob = await r.blob();
+          if (token !== speakToken) return; // stopped or replaced while loading
+          if (lastUrl) URL.revokeObjectURL(lastUrl);
+          lastUrl = URL.createObjectURL(blob);
+          player.src = lastUrl;
+          await player.play();
+        } catch (e) {
+          if (token === speakToken) browserSpeak(text); // no server voice right now: use the browser's
+        }
       };
 
       let busy = false;

@@ -37,6 +37,9 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
       ASSISTANT_EFFORT: ${ASSISTANT_EFFORT:-low}
+      TTS: ${TTS:-on}
+      TTS_MODEL: ${TTS_MODEL:-gpt-4o-mini-tts}
+      TTS_VOICE: ${TTS_VOICE:-coral}
       OFFER_DISCOUNT: ${OFFER_DISCOUNT:-50}
       OFFER_END_DATE: ${OFFER_END_DATE:-2027-03-21}
       BOOKING_TIMEZONE: ${BOOKING_TIMEZONE:-America/Toronto}
